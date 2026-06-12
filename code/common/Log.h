@@ -1,7 +1,6 @@
 // Iskur Engine
-// Copyright (c) 2025 Tristan Marrec
-// Licensed under the MIT License.
-// See the LICENSE file in the project root for license information.
+// Copyright (c) 2025-2026 Tristan Marrec
+// SPDX-License-Identifier: MIT
 
 #pragma once
 
@@ -24,7 +23,7 @@ template <typename... Args> inline void IE_LogNoNewline(std::format_string<Args.
 
 inline String IE_BuildLogPrefix(const char* tag)
 {
-    SYSTEMTIME st{};
+    SYSTEMTIME st;
     GetLocalTime(&st);
     return std::format("[{:02}:{:02}:{:02}.{:03}][{}]", st.wHour, st.wMinute, st.wSecond, st.wMilliseconds, tag);
 }
@@ -95,4 +94,3 @@ template <typename... Args> inline void IE_LogFatal(std::format_string<Args...> 
 {
     IE_LogTagged("FATAL", fmt, std::forward<Args>(args)...);
 }
-

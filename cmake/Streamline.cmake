@@ -1,14 +1,17 @@
 # Iskur Engine
-# Copyright (c) 2025 Tristan Marrec
-# Licensed under the MIT License.
-# See the LICENSE file in the project root for license information.
+# Copyright (c) 2025-2026 Tristan Marrec
+# SPDX-License-Identifier: MIT
 
 # Streamline / DLSS
-set(STREAMLINE_SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/proprietary/Streamline")
+set(STREAMLINE_SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/Streamline-2.11.1")
 
 set(STREAMLINE_BIN_DIR "${STREAMLINE_SDK_DIR}/bin/x64")
 
-if (STREAMLINE_BIN_DIR)
+if (NOT EXISTS "${STREAMLINE_SDK_DIR}/include/sl.h")
+  message(FATAL_ERROR "Third-party dependencies are missing. Run scripts/setup.bat first.")
+endif()
+
+if (EXISTS "${STREAMLINE_BIN_DIR}")
   set(STREAMLINE_RUNTIME_DLLS
     "${STREAMLINE_BIN_DIR}/sl.interposer.dll"
     "${STREAMLINE_BIN_DIR}/sl.common.dll"
@@ -97,6 +100,9 @@ else()
 endif()
 
 # Streamline headers/libs for DLSS
+unset(STREAMLINE_INCLUDE_DIR CACHE)
+unset(STREAMLINE_LIB CACHE)
+
 find_path(STREAMLINE_INCLUDE_DIR
   NAMES sl.h
   PATHS "${STREAMLINE_SDK_DIR}"
@@ -121,7 +127,11 @@ message(STATUS "Streamline include dir : ${STREAMLINE_INCLUDE_DIR}")
 message(STATUS "Streamline lib         : ${STREAMLINE_LIB}")
 
 # DirectX 12 Agility SDK runtime (required at runtime by the engine executable)
-set(AGILITY_SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/proprietary/Agility")
+set(AGILITY_SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/Agility-1.619.3")
+
+if (NOT EXISTS "${AGILITY_SDK_DIR}/build/native/bin/x64/D3D12Core.dll")
+  message(FATAL_ERROR "Third-party dependencies are missing. Run scripts/setup.bat first.")
+endif()
 
 unset(AGILITY_D3D12CORE_DLL CACHE)
 unset(AGILITY_D3D12SDKLAYERS_DLL CACHE)

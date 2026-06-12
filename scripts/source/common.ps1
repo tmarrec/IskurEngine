@@ -1,7 +1,6 @@
 # Iskur Engine
-# Copyright (c) 2025 Tristan Marrec
-# Licensed under the MIT License.
-# See the LICENSE file in the project root for license information.
+# Copyright (c) 2025-2026 Tristan Marrec
+# SPDX-License-Identifier: MIT
 
 Set-StrictMode -Version Latest
 
@@ -37,26 +36,6 @@ function New-HttpRequest {
     $request.AllowAutoRedirect = $true
     $request.AutomaticDecompression = [System.Net.DecompressionMethods]::GZip -bor [System.Net.DecompressionMethods]::Deflate
     return $request
-}
-
-function Get-ByteSizeUnitIndex {
-    param(
-        [Parameter(Mandatory = $true)]
-        [long]$ReferenceBytes,
-
-        [int]$MinimumUnitIndex = 0
-    )
-
-    $maxUnitIndex = 4
-    $unitIndex = [Math]::Max(0, $MinimumUnitIndex)
-    $size = [double]$ReferenceBytes / [Math]::Pow(1024, $unitIndex)
-
-    while ($size -ge 1024 -and $unitIndex -lt $maxUnitIndex) {
-        $size /= 1024
-        $unitIndex++
-    }
-
-    return $unitIndex
 }
 
 function Format-ByteSizeWithUnitIndex {

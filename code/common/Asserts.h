@@ -1,7 +1,6 @@
 // Iskur Engine
-// Copyright (c) 2025 Tristan Marrec
-// Licensed under the MIT License.
-// See the LICENSE file in the project root for license information.
+// Copyright (c) 2025-2026 Tristan Marrec
+// SPDX-License-Identifier: MIT
 
 #pragma once
 
@@ -16,4 +15,3 @@ void IE_SetDeviceRemovedReasonDevice(ID3D12Device* device);
 bool IE_Try(HRESULT hr);
 
 void IE_Check(HRESULT hr);
-

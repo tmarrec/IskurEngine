@@ -1,7 +1,6 @@
 # Iskur Engine
-# Copyright (c) 2025 Tristan Marrec
-# Licensed under the MIT License.
-# See the LICENSE file in the project root for license information.
+# Copyright (c) 2025-2026 Tristan Marrec
+# SPDX-License-Identifier: MIT
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
@@ -14,8 +13,8 @@ $targets = @(
     "bin",
     "build",
     "data\scenes",
-    "third_party\proprietary\Streamline",
-    "third_party\proprietary\Agility"
+    "third_party\Streamline-2.11.1",
+    "third_party\Agility-1.619.3"
 )
 
 $errors = 0
@@ -39,5 +38,4 @@ if ($errors -gt 0) {
     exit 1
 }
 
-New-Item -ItemType Directory -Path (Join-Path $repoRoot "third_party\proprietary") -Force | Out-Null
 Write-Host "Clean completed."

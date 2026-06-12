@@ -1,23 +1,10 @@
 # Iskur Engine
-# Copyright (c) 2025 Tristan Marrec
-# Licensed under the MIT License.
-# See the LICENSE file in the project root for license information.
+# Copyright (c) 2025-2026 Tristan Marrec
+# SPDX-License-Identifier: MIT
 
 # C++ Settings
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
-# CMake helpers
-function(first_existing_dir out_var)
-  set(result "")
-  foreach(candidate IN LISTS ARGN)
-    if (EXISTS "${candidate}")
-      set(result "${candidate}")
-      break()
-    endif()
-  endforeach()
-  set(${out_var} "${result}" PARENT_SCOPE)
-endfunction()
 
 function(copy_directory_next_to_target target source_dir comment)
   add_custom_command(TARGET ${target} POST_BUILD

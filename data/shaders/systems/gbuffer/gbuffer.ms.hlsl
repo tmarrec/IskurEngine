@@ -1,7 +1,6 @@
 // Iskur Engine
-// Copyright (c) 2025 Tristan Marrec
-// Licensed under the MIT License.
-// See the LICENSE file in the project root for license information.
+// Copyright (c) 2025-2026 Tristan Marrec
+// SPDX-License-Identifier: MIT
 
 #include "Common.hlsli"
 #include "CPUGPU.h"
@@ -12,7 +11,7 @@ ConstantBuffer<VertexConstants> VertexConstants : register(b1);
 ConstantBuffer<PrimitiveConstants> Constants : register(b0);
 
 #define ROOT_SIG "RootFlags( CBV_SRV_UAV_HEAP_DIRECTLY_INDEXED | SAMPLER_HEAP_DIRECTLY_INDEXED ), \
-                  RootConstants(num32BitConstants=60, b0), \
+                  RootConstants(num32BitConstants=62, b0), \
                   CBV(b1)"
 
 VertexOut GetVertexAttributes(StructuredBuffer<Vertex> verticesBuffer, uint meshletIndex, uint vertexIndex, float worldSign)
@@ -68,14 +67,14 @@ void main(
     ByteAddressBuffer meshletTrianglesBuffer = ResourceDescriptorHeap[Constants.meshletTrianglesBufferIndex];
     StructuredBuffer<uint> meshletVerticesBuffer = ResourceDescriptorHeap[Constants.meshletVerticesBufferIndex];
     StructuredBuffer<Vertex> verticesBuffer = ResourceDescriptorHeap[Constants.verticesBufferIndex];
-    MeshletInfo meshletInfo = LoadMeshletInfo(meshletsRaw, meshletIndex);
+    MeshletInfo meshletInfo = LoadMeshletInfo(meshletsRaw, Constants.meshletByteOffset, meshletIndex);
     const float worldSign = Constants.worldSign;
     
     SetMeshOutputCounts(meshletInfo.vertexCount, meshletInfo.triangleCount);
     
     if (gtid < meshletInfo.triangleCount)
     {
-        tris[gtid] = ApplyMeshletWinding(GetMeshletTriangle(meshletTrianglesBuffer, meshletInfo.triangleOffset, gtid), worldSign);
+        tris[gtid] = ApplyMeshletWinding(GetMeshletTriangle(meshletTrianglesBuffer, Constants.meshletTriangleByteOffset, meshletInfo.triangleOffset, gtid), worldSign);
     }
 
     if (gtid < meshletInfo.vertexCount)

@@ -1,7 +1,6 @@
 # Iskur Engine
-# Copyright (c) 2025 Tristan Marrec
-# Licensed under the MIT License.
-# See the LICENSE file in the project root for license information.
+# Copyright (c) 2025-2026 Tristan Marrec
+# SPDX-License-Identifier: MIT
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
@@ -11,11 +10,7 @@ $ErrorActionPreference = "Stop"
 $scriptRoot = Get-ScriptRoot
 $repoRoot = Get-RepoRoot
 $extractScript = Join-Path $scriptRoot "extract_scenes.ps1"
-$depsScript = Join-Path $scriptRoot "setup_proprietary_deps.ps1"
-$streamlineDir = Join-Path $repoRoot "third_party\proprietary\Streamline"
-$agilityDir = Join-Path $repoRoot "third_party\proprietary\Agility"
-$streamlineStamp = Join-Path $streamlineDir "STREAMLINE_SDK_VERSION.txt"
-$agilityStamp = Join-Path $agilityDir "AGILITY_SDK_VERSION.txt"
+$depsScript = Join-Path $scriptRoot "setup_dependencies.ps1"
 $sceneArchiveUrl = "https://iskurengine-data.old-king-9463.workers.dev/scenes.zip"
 $tempSceneArchivePath = Join-Path ([System.IO.Path]::GetTempPath()) ("iskurengine-scenes-" + [System.Guid]::NewGuid().ToString("N") + ".zip")
 
@@ -26,16 +21,12 @@ if (-not (Test-Path $depsScript)) {
     throw "Missing setup script: $depsScript"
 }
 
-if ((Test-Path $streamlineStamp) -and (Test-Path $agilityStamp)) {
-    Write-Host "Proprietary dependencies already present. Skipping."
-} else {
-    Write-Host "Proprietary dependencies not found. Running setup..."
-    & $depsScript
+Write-Host "Checking third-party dependencies..."
+& $depsScript
 
-    $depsExit = Get-LastExitCodeOrZero
-    if ($depsExit -ne 0) {
-        exit $depsExit
-    }
+$depsExit = Get-LastExitCodeOrZero
+if ($depsExit -ne 0) {
+    exit $depsExit
 }
 
 try {

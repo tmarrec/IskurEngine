@@ -1,7 +1,6 @@
 // Iskur Engine
-// Copyright (c) 2025 Tristan Marrec
-// Licensed under the MIT License.
-// See the LICENSE file in the project root for license information.
+// Copyright (c) 2025-2026 Tristan Marrec
+// SPDX-License-Identifier: MIT
 
 static const float IE_PI = 3.14159265358979323846f;
 static const float IE_TWO_PI = 6.28318530717958647692f;

@@ -1,9 +1,10 @@
-// Iskur Engine - Scene Packer
-// Copyright (c) 2025 Tristan Marrec
-// Licensed under the MIT License.
-// See the LICENSE file in the project root for license information.
+// Iskur Engine
+// Copyright (c) 2025-2026 Tristan Marrec
+// SPDX-License-Identifier: MIT
 
 #pragma once
+
+#include <cstring>
 
 #include <DirectXMath.h>
 
@@ -12,8 +13,14 @@
 namespace IEPack
 {
 inline constexpr char PACK_FILE_EXTENSION[] = ".ikp";
+inline constexpr char PACK_MAGIC[9] = {'I', 'S', 'K', 'U', 'R', 'P', 'A', 'C', 'K'};
 
-constexpr u32 PACK_VERSION_LATEST = 19;
+constexpr u32 PACK_VERSION_LATEST = 20;
+
+inline bool HasPackMagic(const char magic[9])
+{
+    return std::memcmp(magic, PACK_MAGIC, sizeof(PACK_MAGIC)) == 0;
+}
 
 constexpr u32 FourCC(char a, char b, char c, char d)
 {
@@ -71,13 +78,6 @@ struct PackHeader
     u32 chunkCount;
     u32 reserved0;
     u64 chunkTableOffset;
-    u64 primTableOffset;
-    u64 verticesOffset;
-    u64 indicesOffset;
-    u64 meshletsOffset;
-    u64 mlVertsOffset;
-    u64 mlTrisOffset;
-    u64 mlBoundsOffset;
 };
 
 struct PrimRecord

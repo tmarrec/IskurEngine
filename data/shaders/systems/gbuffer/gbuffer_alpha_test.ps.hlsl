@@ -1,7 +1,6 @@
 // Iskur Engine
-// Copyright (c) 2025 Tristan Marrec
-// Licensed under the MIT License.
-// See the LICENSE file in the project root for license information.
+// Copyright (c) 2025-2026 Tristan Marrec
+// SPDX-License-Identifier: MIT
 
 #include "CPUGPU.h"
 
@@ -9,7 +8,7 @@ ConstantBuffer<PrimitiveConstants> Constants : register(b0);
 ConstantBuffer<VertexConstants> VertexConstants : register(b1);
 
 #define ROOT_SIG "RootFlags( CBV_SRV_UAV_HEAP_DIRECTLY_INDEXED | SAMPLER_HEAP_DIRECTLY_INDEXED ), \
-                  RootConstants(num32BitConstants=60, b0), \
+                  RootConstants(num32BitConstants=62, b0), \
                   CBV(b1)"
 
 struct VertexOut

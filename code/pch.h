@@ -1,7 +1,6 @@
 // Iskur Engine
-// Copyright (c) 2025 Tristan Marrec
-// Licensed under the MIT License.
-// See the LICENSE file in the project root for license information.
+// Copyright (c) 2025-2026 Tristan Marrec
+// SPDX-License-Identifier: MIT
 
 #pragma once
 
@@ -15,12 +14,12 @@
 #include <array>
 #include <cstring>
 #include <dxcapi.h>
+#include <dxgiformat.h>
 #include <filesystem>
 #include <fstream>
-#include <dxgiformat.h>
 #include <vector>
 
-#include "renderer/Constants.h"
+#include "renderer/core/Constants.h"
 
 #include "common/Asserts.h"
 #include "common/Log.h"

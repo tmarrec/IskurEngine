@@ -1,7 +1,6 @@
 // Iskur Engine
-// Copyright (c) 2025 Tristan Marrec
-// Licensed under the MIT License.
-// See the LICENSE file in the project root for license information.
+// Copyright (c) 2025-2026 Tristan Marrec
+// SPDX-License-Identifier: MIT
 
 #include "Window.h"
 
@@ -9,10 +8,10 @@
 #include <chrono>
 #include <imgui_impl_win32.h>
 
-#include "Core.h"
-#include "renderer/RuntimeState.h"
-#include "renderer/Streamline.h"
 #include "common/UtfConversion.h"
+#include "renderer/Renderer.h"
+#include "renderer/core/RuntimeState.h"
+#include "renderer/core/Streamline.h"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
@@ -22,7 +21,7 @@ using namespace std::chrono;
 
 void RegisterRawMouseInput(HWND hwnd)
 {
-    RAWINPUTDEVICE rid{};
+    RAWINPUTDEVICE rid;
     rid.usUsagePage = 0x01; // Generic Desktop Controls
     rid.usUsage = 0x02;     // Mouse
     rid.dwFlags = 0;
@@ -32,7 +31,7 @@ void RegisterRawMouseInput(HWND hwnd)
 
 void HandleRawMouseInput(const LPARAM lParam, Camera& camera)
 {
-    RAWINPUT raw{};
+    RAWINPUT raw;
     UINT rawSize = sizeof(raw);
     if (GetRawInputData(reinterpret_cast<HRAWINPUT>(lParam), RID_INPUT, &raw, &rawSize, sizeof(RAWINPUTHEADER)) == UINT(-1))
     {
@@ -57,7 +56,7 @@ LRESULT CALLBACK loc_WndProc(const HWND hWnd, const UINT msg, const WPARAM wPara
     const Window* window = std::bit_cast<const Window*>(GetWindowLongPtr(hWnd, GWLP_USERDATA));
     if (window && msg == WM_INPUT)
     {
-        Camera& camera = window->GetCore()->GetRenderer().GetCamera();
+        Camera& camera = window->GetRenderer()->GetCamera();
         HandleRawMouseInput(lParam, camera);
         return DefWindowProc(hWnd, msg, wParam, lParam);
     }
@@ -73,7 +72,8 @@ LRESULT CALLBACK loc_WndProc(const HWND hWnd, const UINT msg, const WPARAM wPara
         return DefWindowProc(hWnd, msg, wParam, lParam);
     }
 
-    Camera& camera = window->GetCore()->GetRenderer().GetCamera();
+    Renderer& renderer = *window->GetRenderer();
+    Camera& camera = renderer.GetCamera();
 
     switch (msg)
     {
@@ -82,7 +82,7 @@ LRESULT CALLBACK loc_WndProc(const HWND hWnd, const UINT msg, const WPARAM wPara
         break;
 
     case WM_DESTROY:
-        window->GetCore()->OnTerminate();
+        renderer.Terminate();
         PostQuitMessage(0);
         break;
 
@@ -105,9 +105,8 @@ LRESULT CALLBACK loc_WndProc(const HWND hWnd, const UINT msg, const WPARAM wPara
         }
         break;
 
-    case WM_PAINT:
-    {
-        PAINTSTRUCT ps{};
+    case WM_PAINT: {
+        PAINTSTRUCT ps;
         BeginPaint(hWnd, &ps);
         EndPaint(hWnd, &ps);
         break;
@@ -121,9 +120,9 @@ LRESULT CALLBACK loc_WndProc(const HWND hWnd, const UINT msg, const WPARAM wPara
 }
 } // namespace
 
-void Window::Run(Core& core, const RunInfo& runInfo)
+void Window::Run(Renderer& renderer, const RunInfo& runInfo)
 {
-    m_Core = &core;
+    m_Renderer = &renderer;
     m_Name = runInfo.name;
     m_Title = runInfo.title;
     m_Resolution = runInfo.resolution;
@@ -131,20 +130,19 @@ void Window::Run(Core& core, const RunInfo& runInfo)
     const std::wstring wideName = Utf8ToWide(m_Name);
     const std::wstring wideTitle = Utf8ToWide(m_Title);
 
-    const WNDCLASSEXW windowClass = {
-        .cbSize = sizeof(WNDCLASSEXW),
-        .style = CS_HREDRAW | CS_VREDRAW,
-        .lpfnWndProc = loc_WndProc,
-        .cbClsExtra = NULL,
-        .cbWndExtra = NULL,
-        .hInstance = m_Hinstance,
-        .hIcon = LoadIcon(nullptr, IDI_APPLICATION),
-        .hCursor = LoadCursor(nullptr, IDC_ARROW),
-        .hbrBackground = nullptr,
-        .lpszMenuName = nullptr,
-        .lpszClassName = wideName.c_str(),
-        .hIconSm = LoadIcon(nullptr, IDI_APPLICATION),
-    };
+    WNDCLASSEXW windowClass;
+    windowClass.cbSize = sizeof(WNDCLASSEXW);
+    windowClass.style = CS_HREDRAW | CS_VREDRAW;
+    windowClass.lpfnWndProc = loc_WndProc;
+    windowClass.cbClsExtra = NULL;
+    windowClass.cbWndExtra = NULL;
+    windowClass.hInstance = m_Hinstance;
+    windowClass.hIcon = LoadIcon(nullptr, IDI_APPLICATION);
+    windowClass.hCursor = LoadCursor(nullptr, IDC_ARROW);
+    windowClass.hbrBackground = nullptr;
+    windowClass.lpszMenuName = nullptr;
+    windowClass.lpszClassName = wideName.c_str();
+    windowClass.hIconSm = LoadIcon(nullptr, IDI_APPLICATION);
     IE_Assert(RegisterClassExW(&windowClass));
 
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -153,8 +151,8 @@ void Window::Run(Core& core, const RunInfo& runInfo)
     RECT windowRect = {0, 0, static_cast<LONG>(m_Resolution.x), static_cast<LONG>(m_Resolution.y)};
     IE_Assert(AdjustWindowRectExForDpi(&windowRect, windowStyle, FALSE, 0, GetDpiForSystem()) == TRUE);
 
-    m_Hwnd = CreateWindowExW(0, wideName.c_str(), wideTitle.c_str(), windowStyle, CW_USEDEFAULT, CW_USEDEFAULT, windowRect.right - windowRect.left,
-                             windowRect.bottom - windowRect.top, nullptr, nullptr, m_Hinstance, nullptr);
+    m_Hwnd = CreateWindowExW(0, wideName.c_str(), wideTitle.c_str(), windowStyle, CW_USEDEFAULT, CW_USEDEFAULT, windowRect.right - windowRect.left, windowRect.bottom - windowRect.top, nullptr,
+                             nullptr, m_Hinstance, nullptr);
     IE_Assert(m_Hwnd);
 
     SetWindowLongPtr(m_Hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
@@ -165,8 +163,9 @@ void Window::Run(Core& core, const RunInfo& runInfo)
     ShowWindow(m_Hwnd, runInfo.nShowCmd);
     UpdateWindow(m_Hwnd);
 
-    m_Core->OnInit();
+    m_Renderer->Init();
     m_LastFrameTime = steady_clock::now();
+    m_LastUpdateTime = m_LastFrameTime;
     m_LastFpsTime = m_LastFrameTime;
     m_FrameCount = 0;
     m_FrameTimeMs = 0.0f;
@@ -182,27 +181,33 @@ void Window::Run(Core& core, const RunInfo& runInfo)
                 // This engine's present-frame index always points at the next frame
                 // that will run simulation and present, so the ping can be tagged
                 // immediately without deferring it into the simulation step.
-                Streamline::SetPCLMarker(sl::PCLMarker::ePCLatencyPing, m_Core->GetRenderer().GetStreamlineFrameIndex());
+                Streamline::SetPCLMarker(sl::PCLMarker::ePCLatencyPing, m_Renderer->GetStreamlineFrameIndex());
             }
 
             TranslateMessage(&msg);
             DispatchMessage(&msg);
 
-            m_Core->GetRenderer().GetCamera().HandleShowCursor();
+            m_Renderer->GetCamera().HandleShowCursor();
         }
         else
         {
             if (IsIconic(m_Hwnd))
             {
                 m_LastFrameTime = steady_clock::now();
+                m_LastUpdateTime = m_LastFrameTime;
                 continue;
             }
 
-            Streamline::SleepReflex(m_Core->GetRenderer().GetStreamlineFrameIndex());
-            Streamline::SetPCLMarker(sl::PCLMarker::eSimulationStart, m_Core->GetRenderer().GetStreamlineFrameIndex());
-            m_Core->OnUpdate();
-            Streamline::SetPCLMarker(sl::PCLMarker::eSimulationEnd, m_Core->GetRenderer().GetStreamlineFrameIndex());
-            m_Core->OnRender();
+            Streamline::SleepReflex(m_Renderer->GetStreamlineFrameIndex());
+            Streamline::SetPCLMarker(sl::PCLMarker::eSimulationStart, m_Renderer->GetStreamlineFrameIndex());
+
+            const steady_clock::time_point currentTime = steady_clock::now();
+            const f32 elapsedSeconds = duration<f32>(currentTime - m_LastUpdateTime).count();
+            m_LastUpdateTime = currentTime;
+            m_Renderer->GetCamera().Update(elapsedSeconds);
+
+            Streamline::SetPCLMarker(sl::PCLMarker::eSimulationEnd, m_Renderer->GetStreamlineFrameIndex());
+            m_Renderer->Render();
 
             const steady_clock::time_point now = steady_clock::now();
             m_FrameTimeMs = std::chrono::duration<f32, std::milli>(now - m_LastFrameTime).count();
@@ -243,9 +248,9 @@ f32 Window::GetAspectRatio() const
     return m_AspectRatio;
 }
 
-Core* Window::GetCore() const
+Renderer* Window::GetRenderer() const
 {
-    return m_Core;
+    return m_Renderer;
 }
 
 f32 Window::GetFPS() const
@@ -257,4 +262,3 @@ f32 Window::GetFrameTimeMs() const
 {
     return m_FrameTimeMs;
 }
-

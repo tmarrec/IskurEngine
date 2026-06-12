@@ -1,7 +1,6 @@
 // Iskur Engine
-// Copyright (c) 2025 Tristan Marrec
-// Licensed under the MIT License.
-// See the LICENSE file in the project root for license information.
+// Copyright (c) 2025-2026 Tristan Marrec
+// SPDX-License-Identifier: MIT
 
 #pragma once
 
@@ -56,6 +55,21 @@ inline f32 IE_Sinf(f32 value)
 inline f32 IE_Cosf(f32 value)
 {
     return std::cos(value);
+}
+
+inline f32 IE_ComputeMaxBasisScale(const XMFLOAT4X4& transform)
+{
+    const f32 rowX = IE_Sqrt(transform._11 * transform._11 + transform._12 * transform._12 + transform._13 * transform._13);
+    const f32 rowY = IE_Sqrt(transform._21 * transform._21 + transform._22 * transform._22 + transform._23 * transform._23);
+    const f32 rowZ = IE_Sqrt(transform._31 * transform._31 + transform._32 * transform._32 + transform._33 * transform._33);
+    return IE_Max(rowX, IE_Max(rowY, rowZ));
+}
+
+inline f32 IE_ComputeTransformSign(const XMFLOAT4X4& transform)
+{
+    const f32 det = transform._11 * (transform._22 * transform._33 - transform._23 * transform._32) - transform._12 * (transform._21 * transform._33 - transform._23 * transform._31) +
+                    transform._13 * (transform._21 * transform._32 - transform._22 * transform._31);
+    return det < 0.0f ? -1.0f : 1.0f;
 }
 
 template <typename T> constexpr bool IE_IsFinite(T value)

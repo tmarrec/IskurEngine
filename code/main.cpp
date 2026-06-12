@@ -1,12 +1,11 @@
 // Iskur Engine
-// Copyright (c) 2025 Tristan Marrec
-// Licensed under the MIT License.
-// See the LICENSE file in the project root for license information.
-
-#include "Core.h"
+// Copyright (c) 2025-2026 Tristan Marrec
+// SPDX-License-Identifier: MIT
 
 #include "common/CommandLineArguments.h"
-#include "renderer/Streamline.h"
+#include "renderer/Renderer.h"
+#include "renderer/core/Streamline.h"
+#include "window/Window.h"
 
 extern "C"
 {
@@ -28,8 +27,9 @@ i32 WINAPI WinMain(const HINSTANCE hInstance, HINSTANCE, LPSTR, const i32 nShowC
     runInfo.hInstance = hInstance;
     runInfo.nShowCmd = nShowCmd;
 
-    Core core;
-    core.Run(runInfo);
+    Window window;
+    Renderer renderer(window);
+    window.Run(renderer, runInfo);
 
     Streamline::Shutdown();
 

@@ -1,7 +1,6 @@
 // Iskur Engine
-// Copyright (c) 2026 Tristan Marrec
-// Licensed under the MIT License.
-// See the LICENSE file in the project root for license information.
+// Copyright (c) 2025-2026 Tristan Marrec
+// SPDX-License-Identifier: MIT
 
 #pragma once
 
@@ -300,23 +299,4 @@ void FillPayloadFromTriangleHit(inout RayPayload payload, in BuiltInTriangleInte
         emissive = 0.0.xxx;
     }
     payload.emissive = max(emissive, 0.0.xxx);
-}
-
-void ClosestHitDefault(inout RayPayload payload, in BuiltInTriangleIntersectionAttributes attr, float3 rayDir, u32 primInfoBufferIndex, u32 materialsBufferIndex)
-{
-    payload.hit = 1u;
-    payload.hitPos = WorldRayOrigin() + WorldRayDirection() * RayTCurrent();
-    FillPayloadFromTriangleHit(payload, attr, rayDir, primInfoBufferIndex, materialsBufferIndex);
-}
-
-void AnyHitDefault(inout RayPayload payload, in BuiltInTriangleIntersectionAttributes attr, u32 primInfoBufferIndex, u32 materialsBufferIndex)
-{
-    if (!PassesAlphaTest(attr, primInfoBufferIndex, materialsBufferIndex))
-    {
-        IgnoreHit();
-    }
-}
-
-void MissDefault(inout RayPayload payload)
-{
 }

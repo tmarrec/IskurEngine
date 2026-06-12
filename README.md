@@ -107,7 +107,7 @@ I share brief articles and experiments on computer graphics at [tmarrec.dev](htt
    scripts\setup.bat
    ```
 
-   If proprietary dependencies are missing, setup downloads Streamline and the DirectX 12 Agility SDK.
+   Setup downloads the third-party dependencies listed in `third_party/dependencies.json`, verifies their SHA-256 hashes, and stages them under `third_party`.
    It also downloads the compressed scene archive and extracts it into `data/scenes`, overwriting existing extracted files. These downloads may take some time and require internet access.
 
 3. **Generate Visual Studio Solutions**

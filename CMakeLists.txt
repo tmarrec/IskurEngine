@@ -1,7 +1,6 @@
 # Iskur Engine
-# Copyright (c) 2025 Tristan Marrec
-# Licensed under the MIT License.
-# See the LICENSE file in the project root for license information.
+# Copyright (c) 2025-2026 Tristan Marrec
+# SPDX-License-Identifier: MIT
 
 cmake_minimum_required(VERSION 4.3)
 project(IskurEngine LANGUAGES CXX)

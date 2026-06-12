@@ -1,7 +1,6 @@
 # Iskur Engine
-# Copyright (c) 2025 Tristan Marrec
-# Licensed under the MIT License.
-# See the LICENSE file in the project root for license information.
+# Copyright (c) 2025-2026 Tristan Marrec
+# SPDX-License-Identifier: MIT
 
 param(
     [ValidateSet("Debug", "Release")]
@@ -28,13 +27,9 @@ function Fail([string]$Message, [int]$Code = 1) {
 
 $root = Get-RepoRoot
 $engineBuildDir = Join-Path $root 'build\engine'
-$packerBuildDir = Join-Path $root 'build\packer'
 
 if (-not (Test-Path (Join-Path $engineBuildDir 'CMakeCache.txt'))) {
-    Fail "Engine solution not generated. Run scripts\generate_solution.bat first." 1
-}
-if (-not (Test-Path (Join-Path $packerBuildDir 'CMakeCache.txt'))) {
-    Fail "Scene packer solution not generated. Run scripts\generate_solution.bat first." 1
+    Fail "Solution not generated. Run scripts\generate_solution.bat first." 1
 }
 
 cmake --build $engineBuildDir --config $Config --target IskurEngine
@@ -42,7 +37,7 @@ if ($LASTEXITCODE -ne 0) {
     Fail "Build failed (engine, $Config)." $LASTEXITCODE
 }
 
-cmake --build $packerBuildDir --config $Config --target IskurScenePacker
+cmake --build $engineBuildDir --config $Config --target IskurScenePacker
 if ($LASTEXITCODE -ne 0) {
     Fail "Build failed (packer, $Config)." $LASTEXITCODE
 }

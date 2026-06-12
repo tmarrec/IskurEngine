@@ -1,7 +1,6 @@
 // Iskur Engine
-// Copyright (c) 2026 Tristan Marrec
-// Licensed under the MIT License.
-// See the LICENSE file in the project root for license information.
+// Copyright (c) 2025-2026 Tristan Marrec
+// SPDX-License-Identifier: MIT
 
 #pragma once
 
@@ -15,9 +14,9 @@ struct MeshletInfo
     uint triangleCount;
 };
 
-MeshletInfo LoadMeshletInfo(ByteAddressBuffer meshletsRaw, uint meshletIndex)
+MeshletInfo LoadMeshletInfo(ByteAddressBuffer meshletsRaw, uint meshletByteOffset, uint meshletIndex)
 {
-    uint3 meshletRaw = meshletsRaw.Load3(meshletIndex * kMeshletByteSize);
+    uint3 meshletRaw = meshletsRaw.Load3(meshletByteOffset + meshletIndex * kMeshletByteSize);
 
     MeshletInfo meshletInfo;
     meshletInfo.vertexOffset = meshletRaw.x;
@@ -27,9 +26,9 @@ MeshletInfo LoadMeshletInfo(ByteAddressBuffer meshletsRaw, uint meshletIndex)
     return meshletInfo;
 }
 
-uint3 GetMeshletTriangle(ByteAddressBuffer meshletTrianglesBuffer, uint triangleOffset, uint index)
+uint3 GetMeshletTriangle(ByteAddressBuffer meshletTrianglesBuffer, uint meshletTriangleByteOffset, uint triangleOffset, uint index)
 {
-    uint baseOffset = triangleOffset + index * 3;
+    uint baseOffset = meshletTriangleByteOffset + triangleOffset + index * 3;
     uint chunk0 = meshletTrianglesBuffer.Load(baseOffset & ~3);
     uint chunk1 = meshletTrianglesBuffer.Load((baseOffset + 4) & ~3);
     uint byteOffset = baseOffset & 3;

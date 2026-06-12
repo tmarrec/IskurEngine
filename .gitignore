@@ -2,4 +2,14 @@
 /build/
 /bin/
 /data/scenes/
-/third_party/proprietary/
+/third_party/Agility-1.619.3/
+/third_party/D3D12MemoryAllocator-3.2.0/
+/third_party/DirectXTex-may2026/
+/third_party/Streamline-2.11.1/
+/third_party/dxc_2026_05_27/
+/third_party/fastgltf-0.9.0/
+/third_party/imgui-1.92.8/
+/third_party/meshoptimizer-1.1/
+!/third_party/dependencies.json
+!/third_party/patches/
+!/third_party/patches/**

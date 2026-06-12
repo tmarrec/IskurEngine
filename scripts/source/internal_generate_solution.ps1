@@ -1,7 +1,6 @@
 # Iskur Engine
-# Copyright (c) 2025 Tristan Marrec
-# Licensed under the MIT License.
-# See the LICENSE file in the project root for license information.
+# Copyright (c) 2025-2026 Tristan Marrec
+# SPDX-License-Identifier: MIT
 
 param(
     [switch]$NoPause
@@ -72,12 +71,7 @@ if ($LASTEXITCODE -ne 0) {
     Fail "CMake failed." $LASTEXITCODE
 }
 
-cmake -S (Join-Path $root 'code\tools\IskurScenePacker') --preset=default
-if ($LASTEXITCODE -ne 0) {
-    Fail "CMake failed (packer)." $LASTEXITCODE
-}
-
-foreach ($dir in @('build\engine', 'build\packer', 'bin', 'bin\Debug', 'bin\Release')) {
+foreach ($dir in @('build\engine', 'bin', 'bin\Debug', 'bin\Release')) {
     $path = Join-Path $root $dir
     if (-not (Test-Path $path)) {
         New-Item -ItemType Directory -Path $path | Out-Null
@@ -86,7 +80,6 @@ foreach ($dir in @('build\engine', 'build\packer', 'bin', 'bin\Debug', 'bin\Rele
 
 $links = @(
     @{Link=('build','engine','data'); Target=('data')},
-    @{Link=('build','packer','data'); Target=('data')},
     @{Link=('bin','data');           Target=('data')},
     @{Link=('bin','Debug','data');   Target=('data')},
     @{Link=('bin','Release','data'); Target=('data')}

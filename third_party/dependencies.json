@@ -1,0 +1,76 @@
+{
+  "dependencies": [
+    {
+      "name": "dxc",
+      "version": "1.9.2602.24",
+      "url": "https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.9.2602.24/dxc_2026_05_27.zip",
+      "archive": "dxc_2026_05_27.zip",
+      "sha256": "cf658aacf070d3045e31b8f1f8a696c2945f37c1095019481ef7c513368db3b4",
+      "destination": "third_party/dxc_2026_05_27",
+      "stripRootDirectory": false
+    },
+    {
+      "name": "DirectXTex",
+      "version": "may2026",
+      "url": "https://github.com/microsoft/DirectXTex/archive/refs/tags/may2026.zip",
+      "archive": "DirectXTex-may2026.zip",
+      "sha256": "7bc5591f0faec970e71019775bb3ae1dd525e26895f022f39088c0eacf819436",
+      "destination": "third_party/DirectXTex-may2026",
+      "stripRootDirectory": true
+    },
+    {
+      "name": "D3D12MemoryAllocator",
+      "version": "3.2.0",
+      "url": "https://github.com/GPUOpen-LibrariesAndSDKs/D3D12MemoryAllocator/archive/refs/tags/v3.2.0.zip",
+      "archive": "D3D12MemoryAllocator-3.2.0.zip",
+      "sha256": "66121c8fd2c8ba1fa50a08a10e1684a072dcc72423263ec4420c98f4cc7c4f80",
+      "destination": "third_party/D3D12MemoryAllocator-3.2.0",
+      "stripRootDirectory": true
+    },
+    {
+      "name": "imgui",
+      "version": "1.92.8",
+      "url": "https://github.com/ocornut/imgui/archive/refs/tags/v1.92.8.zip",
+      "archive": "imgui-1.92.8.zip",
+      "sha256": "27765c56ab27ce47472d0bea43cf1e3301c726362ce585e99a059e3b37616870",
+      "destination": "third_party/imgui-1.92.8",
+      "stripRootDirectory": true
+    },
+    {
+      "name": "fastgltf",
+      "version": "0.9.0",
+      "url": "https://github.com/spnda/fastgltf/archive/refs/tags/v0.9.0.zip",
+      "archive": "fastgltf-0.9.0.zip",
+      "sha256": "6303dba7f407d1476049a4eddb66a45dbd2b4e338afd79b64a5caf9acb3db340",
+      "destination": "third_party/fastgltf-0.9.0",
+      "stripRootDirectory": true
+    },
+    {
+      "name": "meshoptimizer",
+      "version": "1.1",
+      "url": "https://github.com/zeux/meshoptimizer/archive/refs/tags/v1.1.zip",
+      "archive": "meshoptimizer-1.1.zip",
+      "sha256": "6aecc2d3b4328f1f5f4127fb16a144de80cc9eb35c32387807c8c04b0b6dbbf3",
+      "destination": "third_party/meshoptimizer-1.1",
+      "stripRootDirectory": true
+    },
+    {
+      "name": "Streamline",
+      "version": "2.11.1",
+      "url": "https://github.com/NVIDIA-RTX/Streamline/releases/download/v2.11.1/streamline-sdk-v2.11.1.zip",
+      "archive": "streamline-sdk-v2.11.1.zip",
+      "sha256": "0c1d562e59557434cabfb8997157cb8c04fc7d23f077c8bdf5260975b73dfb89",
+      "destination": "third_party/Streamline-2.11.1",
+      "stripRootDirectory": false
+    },
+    {
+      "name": "Agility",
+      "version": "1.619.3",
+      "url": "https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/1.619.3/microsoft.direct3d.d3d12.1.619.3.nupkg",
+      "archive": "microsoft.direct3d.d3d12.1.619.3.zip",
+      "sha256": "43a7d5a3973812eb4b42623fae5275c790a005b8e48b8d7f5bb43cef39e073c5",
+      "destination": "third_party/Agility-1.619.3",
+      "stripRootDirectory": false
+    }
+  ]
+}

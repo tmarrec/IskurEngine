@@ -1,7 +1,6 @@
 // Iskur Engine
-// Copyright (c) 2025 Tristan Marrec
-// Licensed under the MIT License.
-// See the LICENSE file in the project root for license information.
+// Copyright (c) 2025-2026 Tristan Marrec
+// SPDX-License-Identifier: MIT
 
 #pragma once
 
@@ -132,6 +131,9 @@ struct PrimitiveConstants
 	f32 maxWorldScale;
 	f32 worldSign;
 	u32 allowBackfaceConeCull;
+
+	u32 meshletByteOffset;
+	u32 meshletTriangleByteOffset;
 };
 
 struct DLSSRRGuideConstants
