@@ -19,7 +19,7 @@ namespace
 {
 template <typename T> ComPtr<T> CreateStreamlineProxy(const ComPtr<T>& nativeInterface, const char* debugName)
 {
-    if (!nativeInterface)
+    if (!Streamline::IsEnabled() || !nativeInterface)
     {
         return {};
     }
@@ -48,7 +48,10 @@ void RenderDevice::Init(const Window& window, const XMUINT2& presentSize)
     CreateDevice();
     CreateAllocator();
     CreateCommandQueue();
-    DLSS::SetFrameGenerationFeatureLoaded(true);
+    if (Streamline::IsDLSSGAvailable())
+    {
+        DLSS::SetFrameGenerationFeatureLoaded(true);
+    }
     CreateSwapchain(window, presentSize);
     CreateCommands();
     CreateFrameSynchronizationFences();
@@ -584,9 +587,13 @@ void RenderDevice::CreateDevice()
 
     DXGI_ADAPTER_DESC1 adapterDesc;
     IE_Check(m_Adapter->GetDesc1(&adapterDesc));
-    Streamline::VerifyPCLSupport(adapterDesc.AdapterLuid);
-    Streamline::VerifyReflexSupport(adapterDesc.AdapterLuid);
-    Streamline::VerifyDLSSGSupport(adapterDesc.AdapterLuid);
+    if (Streamline::IsEnabled())
+    {
+        Streamline::VerifyPCLSupport(adapterDesc.AdapterLuid);
+        Streamline::VerifyReflexSupport(adapterDesc.AdapterLuid);
+        Streamline::VerifyDLSSSupport(adapterDesc.AdapterLuid);
+        Streamline::VerifyDLSSGSupport(adapterDesc.AdapterLuid);
+    }
 
 #ifdef _DEBUG
     ComPtr<ID3D12InfoQueue> infoQueue;
@@ -610,10 +617,12 @@ void RenderDevice::CreateDevice()
     }
 #endif
 
-    Streamline::SetD3DDevice(m_Device.Get());
-    Streamline::VerifyReflexLowLatencyAvailable();
-    Streamline::VerifyDLSSGLoaded();
-    DLSS::VerifyLoaded();
+    if (Streamline::IsEnabled())
+    {
+        Streamline::SetD3DDevice(m_Device.Get());
+        Streamline::VerifyReflexLowLatencyAvailable();
+        DLSS::VerifyLoaded();
+    }
     m_DeviceProxy = CreateStreamlineProxy(m_Device, "ID3D12Device");
 }
 

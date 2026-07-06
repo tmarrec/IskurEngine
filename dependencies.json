@@ -47,29 +47,38 @@
     },
     {
       "name": "meshoptimizer",
-      "version": "1.1",
-      "url": "https://github.com/zeux/meshoptimizer/archive/refs/tags/v1.1.zip",
-      "archive": "meshoptimizer-1.1.zip",
-      "sha256": "6aecc2d3b4328f1f5f4127fb16a144de80cc9eb35c32387807c8c04b0b6dbbf3",
-      "destination": "third_party/meshoptimizer-1.1",
+      "version": "1.2",
+      "url": "https://github.com/zeux/meshoptimizer/archive/refs/tags/v1.2.zip",
+      "archive": "meshoptimizer-1.2.zip",
+      "sha256": "df119285258672a84813ae75dbeb1894699f117f5ef53b23c2164b664cd6339a",
+      "destination": "third_party/meshoptimizer-1.2",
+      "stripRootDirectory": true
+    },
+    {
+      "name": "MikkTSpace",
+      "version": "3e895b49d05ea07e4c2133156cfa94369e19e409",
+      "url": "https://github.com/mmikk/MikkTSpace/archive/3e895b49d05ea07e4c2133156cfa94369e19e409.zip",
+      "archive": "MikkTSpace-3e895b49d05ea07e4c2133156cfa94369e19e409.zip",
+      "sha256": "0fd3d51f10dd521cfb72195c6fc8112fe935a48f7ed86c511f3b2b9ffebea45d",
+      "destination": "third_party/MikkTSpace",
       "stripRootDirectory": true
     },
     {
       "name": "Streamline",
-      "version": "2.11.1",
-      "url": "https://github.com/NVIDIA-RTX/Streamline/releases/download/v2.11.1/streamline-sdk-v2.11.1.zip",
-      "archive": "streamline-sdk-v2.11.1.zip",
-      "sha256": "0c1d562e59557434cabfb8997157cb8c04fc7d23f077c8bdf5260975b73dfb89",
-      "destination": "third_party/Streamline-2.11.1",
+      "version": "2.12.0",
+      "url": "https://github.com/NVIDIA-RTX/Streamline/releases/download/v2.12.0/streamline-sdk-v2.12.0.zip",
+      "archive": "streamline-sdk-v2.12.0.zip",
+      "sha256": "f5c0a3d870707dddc3570fb4bcd3655cf48a8a68c3a9d342910cfa21b77dcf48",
+      "destination": "third_party/Streamline-2.12.0",
       "stripRootDirectory": false
     },
     {
       "name": "Agility",
-      "version": "1.619.3",
-      "url": "https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/1.619.3/microsoft.direct3d.d3d12.1.619.3.nupkg",
-      "archive": "microsoft.direct3d.d3d12.1.619.3.zip",
-      "sha256": "43a7d5a3973812eb4b42623fae5275c790a005b8e48b8d7f5bb43cef39e073c5",
-      "destination": "third_party/Agility-1.619.3",
+      "version": "1.619.4",
+      "url": "https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/1.619.4/microsoft.direct3d.d3d12.1.619.4.nupkg",
+      "archive": "microsoft.direct3d.d3d12.1.619.4.zip",
+      "sha256": "d30f756ce05bb4b7705fc1b04a5ded32ed62f2c2a2b392ae8d3318181395c8bc",
+      "destination": "third_party/Agility-1.619.4",
       "stripRootDirectory": false
     }
   ]

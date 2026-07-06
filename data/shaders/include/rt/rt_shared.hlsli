@@ -25,8 +25,6 @@ struct [raypayload] RayPayload
     float metalness : read(caller, closesthit) : write(caller, closesthit);
 };
 
-bool PassesAlphaTestExplicit(uint instanceId, uint primitiveIndex, float2 barycentrics, u32 primInfoBufferIndex, u32 materialsBufferIndex);
-
 bool IsSkyDepth(float depth)
 {
     return depth <= 1e-6f; // reversed-Z clear=0
@@ -109,30 +107,22 @@ void TracePayloadWithBiasAndTMin(RaytracingAccelerationStructure scene, bool use
     TracePayloadWithFlagsAndBiasAndTMin(scene, GetOmmRayFlags(use2StateOmmRays), allowReorder, origin, surfaceN, rayDir, originBias, rayTMin, payload);
 }
 
-float TraceVisibilityWithBias(RaytracingAccelerationStructure scene, float3 hitPos, float3 hitN, float3 rayDir, float originBias, float rayTMin, bool use2StateOmmRays,
-                              u32 primInfoBufferIndex, u32 materialsBufferIndex)
+void InterpolateTriangleMaterialInputs(Vertex v0, Vertex v1, Vertex v2, float b0, float b1, float b2, out float2 uv,
+                                       out float4 vertexColor)
 {
-    RayDesc ray = BuildRayDesc(hitPos, hitN, rayDir, originBias, rayTMin);
-    const uint flags = GetOmmRayFlags(use2StateOmmRays) | RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES;
+    float2 uv0 = DecodePackedHalf2(v0.texCoordPacked);
+    float2 uv1 = DecodePackedHalf2(v1.texCoordPacked);
+    float2 uv2 = DecodePackedHalf2(v2.texCoordPacked);
+    uv = uv0 * b0 + uv1 * b1 + uv2 * b2;
 
-    RayQuery<RAY_FLAG_NONE, RAYQUERY_FLAG_ALLOW_OPACITY_MICROMAPS> q;
-    q.TraceRayInline(scene, flags, RT_RAY_MASK, ray);
-    while (q.Proceed())
-    {
-        if (!use2StateOmmRays && q.CandidateType() == CANDIDATE_NON_OPAQUE_TRIANGLE)
-        {
-            if (PassesAlphaTestExplicit(q.CandidateInstanceID(), q.CandidatePrimitiveIndex(), q.CandidateTriangleBarycentrics(), primInfoBufferIndex, materialsBufferIndex))
-            {
-                q.CommitNonOpaqueTriangleHit();
-            }
-        }
-    }
-
-    return (q.CommittedStatus() == COMMITTED_TRIANGLE_HIT) ? 0.0f : 1.0f;
+    float4 c0 = DecodePackedColorRGBA16UNORM(v0.colorPackedLo, v0.colorPackedHi);
+    float4 c1 = DecodePackedColorRGBA16UNORM(v1.colorPackedLo, v1.colorPackedHi);
+    float4 c2 = DecodePackedColorRGBA16UNORM(v2.colorPackedLo, v2.colorPackedHi);
+    vertexColor = c0 * b0 + c1 * b1 + c2 * b2;
 }
 
-void FetchTriangleMaterialDataExplicit(uint instanceId, uint primitiveIndex, float2 barycentrics, u32 primInfoBufferIndex, u32 materialsBufferIndex, out Material material, out float2 uv,
-                                       out float4 vertexColor)
+void FetchHitMaterialData(uint instanceId, uint primitiveIndex, float2 barycentrics, u32 primInfoBufferIndex, u32 materialsBufferIndex, out Material material, out float2 uv,
+                          out float4 vertexColor)
 {
     StructuredBuffer<RTPrimInfo> primInfos = ResourceDescriptorHeap[primInfoBufferIndex];
     RTPrimInfo info = primInfos[instanceId];
@@ -153,23 +143,10 @@ void FetchTriangleMaterialDataExplicit(uint instanceId, uint primitiveIndex, flo
     float b2 = barycentrics.y;
     float b0 = 1.0f - b1 - b2;
 
-    float2 uv0 = DecodePackedHalf2(v0.texCoordPacked);
-    float2 uv1 = DecodePackedHalf2(v1.texCoordPacked);
-    float2 uv2 = DecodePackedHalf2(v2.texCoordPacked);
-    uv = uv0 * b0 + uv1 * b1 + uv2 * b2;
-
-    float4 c0 = DecodePackedColorRGBA16UNORM(v0.colorPackedLo, v0.colorPackedHi);
-    float4 c1 = DecodePackedColorRGBA16UNORM(v1.colorPackedLo, v1.colorPackedHi);
-    float4 c2 = DecodePackedColorRGBA16UNORM(v2.colorPackedLo, v2.colorPackedHi);
-    vertexColor = c0 * b0 + c1 * b1 + c2 * b2;
+    InterpolateTriangleMaterialInputs(v0, v1, v2, b0, b1, b2, uv, vertexColor);
 
     StructuredBuffer<Material> mats = ResourceDescriptorHeap[materialsBufferIndex];
     material = mats[info.materialIdx];
-}
-
-void FetchTriangleMaterialData(in BuiltInTriangleIntersectionAttributes attr, u32 primInfoBufferIndex, u32 materialsBufferIndex, out Material material, out float2 uv, out float4 vertexColor)
-{
-    FetchTriangleMaterialDataExplicit(InstanceID(), PrimitiveIndex(), attr.barycentrics, primInfoBufferIndex, materialsBufferIndex, material, uv, vertexColor);
 }
 
 float4 LoadBaseColor(in Material material, float2 uv, float4 vertexColor)
@@ -189,12 +166,12 @@ float4 LoadBaseColor(in Material material, float2 uv, float4 vertexColor)
     return baseColor;
 }
 
-bool PassesAlphaTest(in BuiltInTriangleIntersectionAttributes attr, u32 primInfoBufferIndex, u32 materialsBufferIndex)
+bool PassesAlphaTest(uint instanceId, uint primitiveIndex, float2 barycentrics, u32 primInfoBufferIndex, u32 materialsBufferIndex)
 {
     Material material;
     float2 uv;
     float4 vertexColor;
-    FetchTriangleMaterialData(attr, primInfoBufferIndex, materialsBufferIndex, material, uv, vertexColor);
+    FetchHitMaterialData(instanceId, primitiveIndex, barycentrics, primInfoBufferIndex, materialsBufferIndex, material, uv, vertexColor);
 
     static const uint RT_ALPHA_MODE_MASK = 2u;
     if (material.alphaMode != RT_ALPHA_MODE_MASK)
@@ -206,21 +183,26 @@ bool PassesAlphaTest(in BuiltInTriangleIntersectionAttributes attr, u32 primInfo
     return baseColor.a >= material.alphaCutoff;
 }
 
-bool PassesAlphaTestExplicit(uint instanceId, uint primitiveIndex, float2 barycentrics, u32 primInfoBufferIndex, u32 materialsBufferIndex)
+float TraceVisibilityWithBias(RaytracingAccelerationStructure scene, float3 hitPos, float3 hitN, float3 rayDir, float originBias, float rayTMin, bool use2StateOmmRays,
+                              u32 primInfoBufferIndex, u32 materialsBufferIndex)
 {
-    Material material;
-    float2 uv;
-    float4 vertexColor;
-    FetchTriangleMaterialDataExplicit(instanceId, primitiveIndex, barycentrics, primInfoBufferIndex, materialsBufferIndex, material, uv, vertexColor);
+    RayDesc ray = BuildRayDesc(hitPos, hitN, rayDir, originBias, rayTMin);
+    const uint flags = GetOmmRayFlags(use2StateOmmRays) | RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES;
 
-    static const uint RT_ALPHA_MODE_MASK = 2u;
-    if (material.alphaMode != RT_ALPHA_MODE_MASK)
+    RayQuery<RAY_FLAG_NONE, RAYQUERY_FLAG_ALLOW_OPACITY_MICROMAPS> q;
+    q.TraceRayInline(scene, flags, RT_RAY_MASK, ray);
+    while (q.Proceed())
     {
-        return true;
+        if (!use2StateOmmRays && q.CandidateType() == CANDIDATE_NON_OPAQUE_TRIANGLE)
+        {
+            if (PassesAlphaTest(q.CandidateInstanceID(), q.CandidatePrimitiveIndex(), q.CandidateTriangleBarycentrics(), primInfoBufferIndex, materialsBufferIndex))
+            {
+                q.CommitNonOpaqueTriangleHit();
+            }
+        }
     }
 
-    float4 baseColor = LoadBaseColor(material, uv, vertexColor);
-    return baseColor.a >= material.alphaCutoff;
+    return (q.CommittedStatus() == COMMITTED_TRIANGLE_HIT) ? 0.0f : 1.0f;
 }
 
 void FillPayloadFromTriangleHit(inout RayPayload payload, in BuiltInTriangleIntersectionAttributes attr, float3 rayDir, u32 primInfoBufferIndex, u32 materialsBufferIndex)
@@ -261,7 +243,9 @@ void FillPayloadFromTriangleHit(inout RayPayload payload, in BuiltInTriangleInte
     Material m;
     float2 uv;
     float4 vertexColor;
-    FetchTriangleMaterialData(attr, primInfoBufferIndex, materialsBufferIndex, m, uv, vertexColor);
+    InterpolateTriangleMaterialInputs(v0, v1, v2, b0, b1, b2, uv, vertexColor);
+    StructuredBuffer<Material> mats = ResourceDescriptorHeap[materialsBufferIndex];
+    m = mats[info.materialIdx];
 
     float4 baseColor = LoadBaseColor(m, uv, vertexColor);
     float3 albedo = baseColor.rgb;

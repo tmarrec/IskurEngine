@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 
 cmake_minimum_required(VERSION 4.3)
-project(IskurEngine LANGUAGES CXX)
+project(IskurEngine LANGUAGES C CXX)
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ProjectSetup.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ThirdParty.cmake")

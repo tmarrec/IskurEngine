@@ -176,7 +176,7 @@ void Window::Run(Renderer& renderer, const RunInfo& runInfo)
     {
         if (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE))
         {
-            if (msg.message == Streamline::GetPCLStatsWindowMessage())
+            if (Streamline::IsEnabled() && msg.message == Streamline::GetPCLStatsWindowMessage())
             {
                 // This engine's present-frame index always points at the next frame
                 // that will run simulation and present, so the ping can be tagged

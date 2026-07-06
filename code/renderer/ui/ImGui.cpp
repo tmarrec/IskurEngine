@@ -588,7 +588,7 @@ void ImGui_Render(const ImGui_RenderParams& p)
         ImGui::Begin("##RayTracing", nullptr, panelWindowFlags);
 
         ImGui::SeparatorText("Path Tracing");
-        if (beginSettingsTable("##RayTracingIndirectDiffuseTbl", "Samples Per Pixel", 240.0f))
+        if (beginSettingsTable("##RayTracingIndirectDiffuseTbl", "Secondary Sun Probability", 240.0f))
         {
             {
                 const u32 minv = 1, maxv = 12;
@@ -598,6 +598,7 @@ void ImGui_Render(const ImGui_RenderParams& p)
                 const u32 minv = 1, maxv = 16;
                 settingsRow("Max Bounces", [&] { return ImGui::SliderScalar("##RayTracingMaxBounces", ImGuiDataType_U32, &g_Settings.rtMaxBounces, &minv, &maxv); });
             }
+            settingsRow("Secondary Sun Probability", [&] { return ImGui::SliderFloat("##RayTracingSecondarySunProbability", &g_Settings.rtSecondaryDirectSunProbability, 0.0f, 1.0f, "%.2f"); });
             ImGui::EndTable();
         }
 

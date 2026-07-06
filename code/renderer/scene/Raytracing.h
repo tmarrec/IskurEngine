@@ -57,4 +57,5 @@ class Raytracing
     SharedPtr<Buffer> m_InstanceDescs;
 
     u32 m_TlasSrvIndex = UINT_MAX;
+    bool m_BlasUsesOpacityMicromaps = false;
 };

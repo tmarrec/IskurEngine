@@ -7,12 +7,13 @@
 #include "common/Asserts.h"
 #include "common/Log.h"
 #include "common/MathUtils.h"
+#include "renderer/core/Streamline.h"
 #include "renderer/core/Texture.h"
 #include "renderer/passes/GBuffer.h"
 
 u32 FrameGenerationPass::GetPresentedFrames(const bool enabled, const u32 streamlineFrameIndex) const
 {
-    if (!enabled || streamlineFrameIndex == 0)
+    if (!Streamline::IsDLSSGAvailable() || !enabled || streamlineFrameIndex == 0)
     {
         return 1;
     }
@@ -24,6 +25,11 @@ u32 FrameGenerationPass::GetPresentedFrames(const bool enabled, const u32 stream
 
 void FrameGenerationPass::SubmitFrame(const ComPtr<ID3D12GraphicsCommandList7>& cmd, const FrameInput& input) const
 {
+    if (!Streamline::IsDLSSGAvailable())
+    {
+        return;
+    }
+
     const bool enabled = input.enabled && input.streamlineFrameIndex > 0;
 
     DLSS::FrameGenerationTagDesc tagDesc;

@@ -4,7 +4,7 @@
 
 # Third-party root
 set(THIRD_PARTY_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/third_party")
-set(AGILITY_INCLUDE_DIR "${THIRD_PARTY_ROOT}/Agility-1.619.3/build/native/include")
+set(AGILITY_INCLUDE_DIR "${THIRD_PARTY_ROOT}/Agility-1.619.4/build/native/include")
 
 function(require_third_party_file path)
   if (NOT EXISTS "${path}")
@@ -37,7 +37,7 @@ endforeach()
 
 # Open-source dependencies used by the scene packer target.
 set(PACKER_OPEN_SOURCE_DEPENDENCIES
-  meshoptimizer-1.1
+  meshoptimizer-1.2
   fastgltf-0.9.0
 )
 foreach(dep IN LISTS PACKER_OPEN_SOURCE_DEPENDENCIES)
@@ -58,6 +58,7 @@ add_library(imgui STATIC
 )
 target_include_directories(imgui PUBLIC "${IMGUI_DIR}" "${IMGUI_DIR}/backends")
 
-require_third_party_file("${THIRD_PARTY_ROOT}/MikkTSpace/mikktspace.cpp")
-add_library(mikktspace STATIC "${THIRD_PARTY_ROOT}/MikkTSpace/mikktspace.cpp")
+require_third_party_file("${THIRD_PARTY_ROOT}/MikkTSpace/mikktspace.c")
+require_third_party_file("${THIRD_PARTY_ROOT}/MikkTSpace/mikktspace.h")
+add_library(mikktspace STATIC "${THIRD_PARTY_ROOT}/MikkTSpace/mikktspace.c")
 target_include_directories(mikktspace PUBLIC "${THIRD_PARTY_ROOT}/MikkTSpace")

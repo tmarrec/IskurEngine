@@ -89,10 +89,11 @@ void LogHrFailure(HRESULT hr, bool fatal)
 }
 } // namespace
 
-void IE_Assert(bool condition)
+void IE_Assert(const bool condition, const std::source_location& location)
 {
     if (!condition)
     {
+        IE_LogFatal("Assertion failed: {}:{} ({})", location.file_name(), location.line(), location.function_name());
         abort();
     }
 }

@@ -24,4 +24,4 @@ metalroughspheresnotextures -0.8 0.8 9.7 270.8 -4.9
 sponza -10.1 1.2 -0.3 1438.8 3.9
 bistro -20.0 4.3 -1.0 368.4 5.9
 san-miguel 26.9 1.7 2.0 -170.5 2.9
-stanforddragon -19.0 5.0 20.2 310.5 -25.8
+stanforddragon -17.3 6.4 17.8 1392 -26.1

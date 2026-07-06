@@ -8,6 +8,7 @@
 #include <string>
 #include <utility>
 
+#include "common/CommandLineArguments.h"
 #include "common/UtfConversion.h"
 #include "renderer/core/RuntimeState.h"
 #include "renderer/core/ShaderDependencies.h"
@@ -192,10 +193,15 @@ ShaderCompileResult CompileShader(ShaderType type, const String& filename, const
     }
     arguments.push_back(L"-enable-16bit-types");
     arguments.push_back(L"-Zpr");
+    bool embedDebugInfo = GetCommandLineArguments().nsight;
 #ifdef _DEBUG
-    arguments.push_back(L"-Zi");
-    arguments.push_back(L"-Qembed_debug");
+    embedDebugInfo = true;
 #endif
+    if (embedDebugInfo)
+    {
+        arguments.push_back(L"-Zi");
+        arguments.push_back(L"-Qembed_debug");
+    }
 
     ComPtr<IDxcIncludeHandler> includeHandler;
     hr = CreateTrackingDxcIncludeHandler(dxc.utils.Get(), result.dependencies, includeHandler);

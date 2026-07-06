@@ -13,8 +13,7 @@ $targets = @(
     "bin",
     "build",
     "data\scenes",
-    "third_party\Streamline-2.11.1",
-    "third_party\Agility-1.619.3"
+    "third_party"
 )
 
 $errors = 0

@@ -289,7 +289,7 @@ struct PathTraceConstants
 	f32 shadowMinVisibility;
 	f32 specularShadowMinVisibility;
 	u32 rtMaxBounces;
-	u32 _padPathTrace0;
+	f32 rtSecondaryDirectSunProbability;
 
 	u32 rtShadowsEnabled;
 	u32 rtUse2StateOmmRays;

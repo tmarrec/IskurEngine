@@ -19,7 +19,7 @@ $ErrorActionPreference = "Stop"
 
 $repoRoot = Get-RepoRoot
 if ([string]::IsNullOrWhiteSpace($ManifestPath)) {
-    $ManifestPath = Join-Path $repoRoot "third_party\dependencies.json"
+    $ManifestPath = Join-Path $repoRoot "dependencies.json"
 }
 if ([string]::IsNullOrWhiteSpace($CacheDir)) {
     $CacheDir = Join-Path $repoRoot "build\dependency_cache"

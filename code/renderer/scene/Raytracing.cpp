@@ -6,6 +6,7 @@
 
 #include "renderer/core/BindlessHeaps.h"
 #include "renderer/core/RenderDevice.h"
+#include "renderer/core/RuntimeState.h"
 #include "renderer/scene/SceneLoader.h"
 
 #include <chrono>
@@ -45,7 +46,10 @@ void Raytracing::Init(ComPtr<ID3D12GraphicsCommandList7>& cmd, Vector<Primitive>
     };
 
     const ComPtr<ID3D12Device14>& device = m_RenderDevice.GetDevice();
-    RequireOpacityMicromapSupport(device);
+    if (g_Settings.rtOmmsEnabled)
+    {
+        RequireOpacityMicromapSupport(device);
+    }
     IE_Assert(primitives.size() == loadedPrimitives.size());
     logStep("validate device and inputs");
 

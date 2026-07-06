@@ -6,9 +6,11 @@
 
 #include <Windows.h>
 
+#include <source_location>
+
 struct ID3D12Device;
 
-void IE_Assert(bool condition);
+void IE_Assert(bool condition, const std::source_location& location = std::source_location::current());
 
 void IE_SetDeviceRemovedReasonDevice(ID3D12Device* device);
 

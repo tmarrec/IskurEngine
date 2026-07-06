@@ -13,6 +13,8 @@ static const float PATH_TRACE_DIRECT_SHADOW_RAY_TMIN = 1e-4f;
 static const float PATH_TRACE_DIRECT_SHADOW_RAY_MIN_BIAS = 1e-3f;
 static const float PATH_TRACE_DIRECT_SHADOW_RAY_VIEW_BIAS_SCALE = 3e-5f;
 static const uint PATH_TRACE_RUSSIAN_ROULETTE_MIN_BOUNCE = 1u;
+static const float PATH_TRACE_SPECULAR_HIT_DISTANCE_MAX_ROUGHNESS = 0.5f;
+static const float PATH_TRACE_SPECULAR_HIT_DISTANCE_MIN_F0 = 0.02f;
 
 // Path state
 
@@ -86,8 +88,8 @@ float MaxComponent(float3 v)
 
 float ComputeRussianRouletteSurvivalProbability(float3 throughput)
 {
-    float survivalProbability = saturate(MaxComponent(throughput));
-    return clamp(survivalProbability, 0.05f, 0.95f);
+    float survivalProbability = saturate(Luminance(throughput));
+    return clamp(survivalProbability, 0.03f, 0.90f);
 }
 
 float NdfGGX(float cosLh, float roughness)
@@ -408,7 +410,7 @@ float3 EvaluateSunDirect(RaytracingAccelerationStructure scene, SurfaceState sur
     return brdf * cosL * sun.coneRadiance * (misWeight / max(lightPdf, 1e-6f));
 }
 
-bool SamplePathEvent(SurfaceState surface, BsdfMixtureWeights weights, inout uint seed, out BsdfSample sample)
+bool SamplePathEvent(SurfaceState surface, BsdfMixtureWeights weights, inout uint seed, out BsdfSample bsdfSample)
 {
     if (!HasBsdfLobes(weights))
     {
@@ -419,18 +421,18 @@ bool SamplePathEvent(SurfaceState surface, BsdfMixtureWeights weights, inout uin
     {
         float roughness = surface.roughness;
         float3 H = SampleGGXVNDFWorld(surface.viewDirection, surface.normal, roughness, Rand2(seed));
-        sample.direction = reflect(-surface.viewDirection, H);
+        bsdfSample.direction = reflect(-surface.viewDirection, H);
 
-        float NoL = saturate(dot(surface.normal, sample.direction));
+        float NoL = saturate(dot(surface.normal, bsdfSample.direction));
         float VoH = saturate(dot(surface.viewDirection, H));
         if (NoL <= 0.0f || VoH <= 0.0f)
         {
             return false;
         }
 
-        float specularPdf = SpecularReflectionPdf(surface, sample.direction);
-        sample.value = EvaluateSpecularBrdf(surface, sample.direction);
-        sample.pdf = max(weights.specular * specularPdf, 1e-6f);
+        float specularPdf = SpecularReflectionPdf(surface, bsdfSample.direction);
+        bsdfSample.value = EvaluateSpecularBrdf(surface, bsdfSample.direction);
+        bsdfSample.pdf = max(weights.specular * specularPdf, 1e-6f);
         return true;
     }
 
@@ -439,20 +441,53 @@ bool SamplePathEvent(SurfaceState surface, BsdfMixtureWeights weights, inout uin
         return false;
     }
 
-    sample.direction = SampleCosineHemisphereWorld(Rand2(seed), surface.normal);
-    float NoL = saturate(dot(surface.normal, sample.direction));
+    bsdfSample.direction = SampleCosineHemisphereWorld(Rand2(seed), surface.normal);
+    float NoL = saturate(dot(surface.normal, bsdfSample.direction));
     if (NoL <= 0.0f)
     {
         return false;
     }
 
-    sample.value = EvaluateDiffuseBrdf(surface, sample.direction);
-    sample.pdf = max(weights.diffuse * CosineHemispherePdf(NoL), 1e-6f);
+    bsdfSample.value = EvaluateDiffuseBrdf(surface, bsdfSample.direction);
+    bsdfSample.pdf = max(weights.diffuse * CosineHemispherePdf(NoL), 1e-6f);
     return true;
 }
 
-float ComputeSpecularHitDistanceGuide(RaytracingAccelerationStructure scene, SurfaceState surface, bool use2StateOmmRays, bool allowReorder)
+float TraceHitDistanceWithBias(RaytracingAccelerationStructure scene, float3 origin, float3 surfaceN, float3 rayDir, float originBias, float rayTMin, bool use2StateOmmRays)
 {
+    RayDesc ray = BuildRayDesc(origin, surfaceN, rayDir, originBias, rayTMin);
+    const uint flags = GetOmmRayFlags(use2StateOmmRays) | RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES;
+
+    RayQuery<RAY_FLAG_NONE, RAYQUERY_FLAG_ALLOW_OPACITY_MICROMAPS> q;
+    q.TraceRayInline(scene, flags, RT_RAY_MASK, ray);
+    while (q.Proceed())
+    {
+        if (!use2StateOmmRays && q.CandidateType() == CANDIDATE_NON_OPAQUE_TRIANGLE)
+        {
+            if (PassesAlphaTest(q.CandidateInstanceID(), q.CandidatePrimitiveIndex(), q.CandidateTriangleBarycentrics(), Constants.primInfoBufferIndex, Constants.materialsBufferIndex))
+            {
+                q.CommitNonOpaqueTriangleHit();
+            }
+        }
+    }
+
+    if (q.CommittedStatus() != COMMITTED_TRIANGLE_HIT)
+    {
+        return 0.0f;
+    }
+
+    float3 hitPos = ray.Origin + ray.Direction * q.CommittedRayT();
+    return length(hitPos - origin);
+}
+
+float ComputeSpecularHitDistanceGuide(RaytracingAccelerationStructure scene, SurfaceState surface, bool use2StateOmmRays)
+{
+    float3 F0 = ComputeF0(surface.albedo, surface.metalness);
+    if (surface.roughness >= PATH_TRACE_SPECULAR_HIT_DISTANCE_MAX_ROUGHNESS || MaxComponent(F0) <= PATH_TRACE_SPECULAR_HIT_DISTANCE_MIN_F0)
+    {
+        return 0.0f;
+    }
+
     float3 specularDir = reflect(-surface.viewDirection, surface.normal);
     float NoL = saturate(dot(surface.normal, specularDir));
     float GoL = saturate(dot(surface.geometryNormal, specularDir));
@@ -461,14 +496,7 @@ float ComputeSpecularHitDistanceGuide(RaytracingAccelerationStructure scene, Sur
         return 0.0f;
     }
 
-    RayPayload payload;
-    TracePayloadWithBiasAndTMin(scene, use2StateOmmRays, allowReorder, surface.position, surface.geometryNormal, specularDir, RT_PRIMARY_BOUNCE_CONTINUATION_RAY_ORIGIN_BIAS, RT_RAY_EPS, payload);
-    if (payload.hit == 0u)
-    {
-        return 0.0f;
-    }
-
-    return length(payload.hitPos - surface.position);
+    return TraceHitDistanceWithBias(scene, surface.position, surface.geometryNormal, specularDir, RT_PRIMARY_BOUNCE_CONTINUATION_RAY_ORIGIN_BIAS, RT_RAY_EPS, use2StateOmmRays);
 }
 
 // Path integration
@@ -483,9 +511,10 @@ PathResult IntegratePath(RaytracingAccelerationStructure scene, SurfaceState fir
     const bool use2StateOmmRays = (Constants.rtOmmsEnabled != 0u) && (Constants.rtUse2StateOmmRays != 0u);
     const bool useSer = Constants.rtSerEnabled != 0u;
     SunLightData sun = BuildSunLightData();
+    float secondaryDirectSunProbability = saturate(Constants.rtSecondaryDirectSunProbability);
     uint2 px = DispatchRaysIndex().xy;
     uint baseSeed = HashUint(px.x * 1973u + px.y * 9277u + 89173u + Constants.frameIndex * 26699u);
-    result.specularHitDistance = ComputeSpecularHitDistanceGuide(scene, firstSurface, use2StateOmmRays, useSer);
+    result.specularHitDistance = ComputeSpecularHitDistanceGuide(scene, firstSurface, use2StateOmmRays);
 
     for (uint sampleIndex = 0u; sampleIndex < sampleCount; ++sampleIndex)
     {
@@ -498,40 +527,31 @@ PathResult IntegratePath(RaytracingAccelerationStructure scene, SurfaceState fir
         {
             BsdfMixtureWeights weights = ComputeBsdfMixtureWeights(surface);
 
-            float3 direct = EvaluateSunDirect(scene, surface, weights, sun, seed);
-            radiance += throughput * direct;
+            bool sampleDirectSun = true;
+            float directSunWeight = 1.0f;
+            if (bounce > 0u)
+            {
+                sampleDirectSun = secondaryDirectSunProbability > 0.0f && Rand(seed) < secondaryDirectSunProbability;
+                directSunWeight = rcp(max(secondaryDirectSunProbability, 1e-6f));
+            }
+            if (sampleDirectSun)
+            {
+                float3 direct = EvaluateSunDirect(scene, surface, weights, sun, seed);
+                radiance += throughput * direct * directSunWeight;
+            }
 
-            BsdfSample sample;
-            if (!SamplePathEvent(surface, weights, seed, sample))
+            BsdfSample bsdfSample;
+            if (!SamplePathEvent(surface, weights, seed, bsdfSample))
             {
                 break;
             }
 
-            float NoL = saturate(dot(surface.normal, sample.direction));
-            throughput *= sample.value * (NoL / sample.pdf);
+            float NoL = saturate(dot(surface.normal, bsdfSample.direction));
+            throughput *= bsdfSample.value * (NoL / bsdfSample.pdf);
             if (MaxComponent(throughput) <= 1e-4f)
             {
                 break;
             }
-
-            RayPayload payload;
-            float originBias = (bounce == 0u) ? RT_PRIMARY_BOUNCE_CONTINUATION_RAY_ORIGIN_BIAS : RT_RAY_EPS;
-            TracePayloadWithBiasAndTMin(scene, use2StateOmmRays, useSer, surface.position, surface.geometryNormal, sample.direction, originBias, RT_RAY_EPS, payload);
-
-            if (payload.hit == 0u)
-            {
-                bool hitSun = IsDirectionInsideSunCone(sample.direction, sun);
-                float lightPdf = hitSun ? sun.conePdf : 0.0f;
-                float bsdfPdf = ComputePathEventPdf(surface, sample.direction, weights);
-                float misWeight = (lightPdf > 0.0f) ? PowerHeuristic(bsdfPdf, lightPdf) : 1.0f;
-                float3 missRadiance = hitSun ? (sun.coneRadiance * misWeight) : SampleSkyBackground(sample.direction);
-
-                radiance += throughput * missRadiance;
-                break;
-            }
-
-            radiance += throughput * payload.emissive;
-            surface = SurfaceFromPayload(payload, -sample.direction);
 
             if (bounce >= PATH_TRACE_RUSSIAN_ROULETTE_MIN_BOUNCE)
             {
@@ -543,6 +563,25 @@ PathResult IntegratePath(RaytracingAccelerationStructure scene, SurfaceState fir
                 }
                 throughput /= survivalProbability;
             }
+
+            RayPayload payload;
+            float originBias = (bounce == 0u) ? RT_PRIMARY_BOUNCE_CONTINUATION_RAY_ORIGIN_BIAS : RT_RAY_EPS;
+            TracePayloadWithBiasAndTMin(scene, use2StateOmmRays, useSer, surface.position, surface.geometryNormal, bsdfSample.direction, originBias, RT_RAY_EPS, payload);
+
+            if (payload.hit == 0u)
+            {
+                bool hitSun = IsDirectionInsideSunCone(bsdfSample.direction, sun);
+                float lightPdf = hitSun ? sun.conePdf : 0.0f;
+                float bsdfPdf = ComputePathEventPdf(surface, bsdfSample.direction, weights);
+                float misWeight = (lightPdf > 0.0f) ? PowerHeuristic(bsdfPdf, lightPdf) : 1.0f;
+                float3 missRadiance = hitSun ? (sun.coneRadiance * misWeight) : SampleSkyBackground(bsdfSample.direction);
+
+                radiance += throughput * missRadiance;
+                break;
+            }
+
+            radiance += throughput * payload.emissive;
+            surface = SurfaceFromPayload(payload, -bsdfSample.direction);
         }
 
         result.radiance += radiance;
@@ -610,13 +649,8 @@ void ClosestHit(inout RayPayload payload, in BuiltInTriangleIntersectionAttribut
 [shader("anyhit")]
 void AnyHit(inout RayPayload payload, in BuiltInTriangleIntersectionAttributes attr)
 {
-    if (!PassesAlphaTest(attr, Constants.primInfoBufferIndex, Constants.materialsBufferIndex))
+    if (!PassesAlphaTest(InstanceID(), PrimitiveIndex(), attr.barycentrics, Constants.primInfoBufferIndex, Constants.materialsBufferIndex))
     {
         IgnoreHit();
     }
-}
-
-[shader("miss")]
-void Miss(inout RayPayload payload)
-{
 }

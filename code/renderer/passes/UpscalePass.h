@@ -18,7 +18,7 @@ class UpscalePass
   public:
     struct PassInput
     {
-        const Texture& colorInput;
+        Texture& colorInput;
         const Texture& specularHitDistance;
         const Texture& diffuseAlbedoGuide;
         const Texture& specularAlbedoGuide;

@@ -6,9 +6,25 @@
 
 #include <sl_helpers.h>
 
+#include "common/CommandLineArguments.h"
+
 namespace
 {
 u32 g_PCLStatsWindowMessage = 0;
+bool g_DLSSGAvailable = false;
+bool g_Enabled = true;
+bool g_Initialized = false;
+
+bool IsNsightMode()
+{
+    return GetCommandLineArguments().nsight;
+}
+
+bool AreLatencyFeaturesEnabled()
+{
+    return g_Enabled;
+}
+
 String NormalizeStreamlineLogMessage(const char* msg)
 {
     String message = msg ? msg : "";
@@ -68,6 +84,20 @@ sl::FrameToken& GetFrameToken(const u32 frameIndex)
     return *frame;
 }
 
+void VerifyFeatureSupport(const sl::Feature feature, const LUID& adapterLuid, const char* featureName)
+{
+    sl::AdapterInfo adapterInfo{};
+    adapterInfo.deviceLUID = reinterpret_cast<u8*>(const_cast<LUID*>(&adapterLuid));
+    adapterInfo.deviceLUIDSizeInBytes = sizeof(adapterLuid);
+
+    const sl::Result result = slIsFeatureSupported(feature, adapterInfo);
+    if (result != sl::Result::eOk)
+    {
+        IE_LogFatal("{} is mandatory but unavailable: {}", featureName, sl::getResultAsStr(result));
+        IE_Assert(false);
+    }
+}
+
 } // namespace
 
 void Streamline::CheckResult(const sl::Result result)
@@ -81,6 +111,11 @@ void Streamline::CheckResult(const sl::Result result)
 
 void Streamline::Init()
 {
+    const CommandLineArguments& args = GetCommandLineArguments();
+    g_Enabled = true;
+    g_DLSSGAvailable = false;
+    g_PCLStatsWindowMessage = 0;
+
     sl::Preferences pref{};
     pref.showConsole = false;
     pref.logLevel = sl::LogLevel::eDefault;
@@ -113,38 +148,79 @@ void Streamline::Init()
     pref.renderAPI = sl::RenderAPI::eD3D12;
 
     static const sl::Feature features[] = {sl::kFeatureDLSS, sl::kFeatureDLSS_RR, sl::kFeatureDLSS_G, sl::kFeatureReflex};
-    pref.featuresToLoad = features;
-    pref.numFeaturesToLoad = static_cast<u32>(std::size(features));
+    static const sl::Feature nsightFeatures[] = {sl::kFeatureDLSS, sl::kFeatureDLSS_RR, sl::kFeaturePCL, sl::kFeatureReflex};
+    pref.featuresToLoad = args.nsight ? nsightFeatures : features;
+    pref.numFeaturesToLoad = args.nsight ? static_cast<u32>(std::size(nsightFeatures)) : static_cast<u32>(std::size(features));
 
     CheckResult(slInit(pref, sl::kSDKVersion));
+    g_Initialized = true;
+
+    if (args.nsight)
+    {
+        IE_LogWarn("Nsight mode enabled: Streamline DLSS Ray Reconstruction, Reflex, and PCL enabled; DLSS Frame Generation disabled.");
+    }
+}
+
+bool Streamline::IsEnabled()
+{
+    return g_Enabled;
 }
 
 void Streamline::VerifyPCLSupport(const LUID& adapterLuid)
 {
-    sl::AdapterInfo adapterInfo{};
-    adapterInfo.deviceLUID = reinterpret_cast<u8*>(const_cast<LUID*>(&adapterLuid));
-    adapterInfo.deviceLUIDSizeInBytes = sizeof(adapterLuid);
-    CheckResult(slIsFeatureSupported(sl::kFeaturePCL, adapterInfo));
+    if (!AreLatencyFeaturesEnabled())
+    {
+        return;
+    }
+
+    VerifyFeatureSupport(sl::kFeaturePCL, adapterLuid, "PCL");
 }
 
 void Streamline::VerifyReflexSupport(const LUID& adapterLuid)
 {
-    sl::AdapterInfo adapterInfo{};
-    adapterInfo.deviceLUID = reinterpret_cast<u8*>(const_cast<LUID*>(&adapterLuid));
-    adapterInfo.deviceLUIDSizeInBytes = sizeof(adapterLuid);
-    CheckResult(slIsFeatureSupported(sl::kFeatureReflex, adapterInfo));
+    if (!AreLatencyFeaturesEnabled())
+    {
+        return;
+    }
+
+    VerifyFeatureSupport(sl::kFeatureReflex, adapterLuid, "Reflex");
+}
+
+void Streamline::VerifyDLSSSupport(const LUID& adapterLuid)
+{
+    if (!g_Enabled)
+    {
+        return;
+    }
+
+    VerifyFeatureSupport(sl::kFeatureDLSS, adapterLuid, "DLSS");
+    VerifyFeatureSupport(sl::kFeatureDLSS_RR, adapterLuid, "DLSS Ray Reconstruction");
 }
 
 void Streamline::VerifyDLSSGSupport(const LUID& adapterLuid)
 {
-    sl::AdapterInfo adapterInfo{};
-    adapterInfo.deviceLUID = reinterpret_cast<u8*>(const_cast<LUID*>(&adapterLuid));
-    adapterInfo.deviceLUIDSizeInBytes = sizeof(adapterLuid);
-    CheckResult(slIsFeatureSupported(sl::kFeatureDLSS_G, adapterInfo));
+    if (!g_Enabled || IsNsightMode())
+    {
+        g_DLSSGAvailable = false;
+        return;
+    }
+
+    VerifyFeatureSupport(sl::kFeatureDLSS_G, adapterLuid, "DLSS Frame Generation");
+    g_DLSSGAvailable = true;
+}
+
+bool Streamline::IsDLSSGAvailable()
+{
+    return g_Enabled && g_DLSSGAvailable;
 }
 
 void Streamline::InitPCLForCurrentThread(const u32 threadId)
 {
+    if (!AreLatencyFeaturesEnabled())
+    {
+        return;
+    }
+
     sl::PCLOptions options{};
     options.virtualKey = sl::PCLHotKey::eUsePingMessage;
     options.idThread = threadId;
@@ -157,15 +233,13 @@ void Streamline::InitPCLForCurrentThread(const u32 threadId)
     g_PCLStatsWindowMessage = state.statsWindowMessage;
 }
 
-void Streamline::VerifyDLSSGLoaded()
-{
-    bool loaded = false;
-    CheckResult(slIsFeatureLoaded(sl::kFeatureDLSS_G, loaded));
-    IE_Assert(loaded);
-}
-
 void Streamline::VerifyReflexLowLatencyAvailable()
 {
+    if (!AreLatencyFeaturesEnabled())
+    {
+        return;
+    }
+
     sl::ReflexState state;
     CheckResult(slReflexGetState(state));
     if (!state.lowLatencyAvailable)
@@ -177,6 +251,11 @@ void Streamline::VerifyReflexLowLatencyAvailable()
 
 void Streamline::ApplyReflexOptions()
 {
+    if (!AreLatencyFeaturesEnabled())
+    {
+        return;
+    }
+
     sl::ReflexOptions options{};
     options.mode = sl::ReflexMode::eLowLatency;
     CheckResult(slReflexSetOptions(options));
@@ -184,28 +263,53 @@ void Streamline::ApplyReflexOptions()
 
 u32 Streamline::GetPCLStatsWindowMessage()
 {
+    if (!AreLatencyFeaturesEnabled())
+    {
+        return 0;
+    }
+
     IE_Assert(g_PCLStatsWindowMessage != 0u);
     return g_PCLStatsWindowMessage;
 }
 
 void Streamline::SetPCLMarker(const sl::PCLMarker marker, const u32 frameIndex)
 {
+    if (!AreLatencyFeaturesEnabled())
+    {
+        return;
+    }
+
     IE_Assert(g_PCLStatsWindowMessage != 0u);
     CheckResult(slPCLSetMarker(marker, GetFrameToken(frameIndex)));
 }
 
 void Streamline::SleepReflex(const u32 frameIndex)
 {
+    if (!AreLatencyFeaturesEnabled())
+    {
+        return;
+    }
+
     CheckResult(slReflexSleep(GetFrameToken(frameIndex)));
 }
 
 void Streamline::SetD3DDevice(ID3D12Device* device)
 {
+    if (!g_Enabled)
+    {
+        return;
+    }
+
     CheckResult(slSetD3DDevice(device));
 }
 
 void Streamline::Shutdown()
 {
     g_PCLStatsWindowMessage = 0;
-    slShutdown();
+    g_DLSSGAvailable = false;
+    if (g_Initialized)
+    {
+        slShutdown();
+        g_Initialized = false;
+    }
 }

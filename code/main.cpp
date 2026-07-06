@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "common/CommandLineArguments.h"
+#include "common/Log.h"
 #include "renderer/Renderer.h"
 #include "renderer/core/Streamline.h"
 #include "window/Window.h"
@@ -16,6 +17,9 @@ extern "C"
 i32 WINAPI WinMain(const HINSTANCE hInstance, HINSTANCE, LPSTR, const i32 nShowCmd)
 {
     IE_Check(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
+
+    IE_ResetLogFile();
+    IE_LogInfo("Log file: {}", IE_GetLogFilePath().string());
 
     ProcessCommandLineArguments(__argc, __argv);
     Streamline::Init();

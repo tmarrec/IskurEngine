@@ -23,6 +23,10 @@ void ProcessCommandLineArguments(i32 argc, char** argv)
             {
                 args.gpuValidation = true;
             }
+            else if (option == "--nsight")
+            {
+                args.nsight = true;
+            }
         }
     }
 }

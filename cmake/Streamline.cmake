@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 
 # Streamline / DLSS
-set(STREAMLINE_SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/Streamline-2.11.1")
+set(STREAMLINE_SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/Streamline-2.12.0")
 
 set(STREAMLINE_BIN_DIR "${STREAMLINE_SDK_DIR}/bin/x64")
 
@@ -127,7 +127,7 @@ message(STATUS "Streamline include dir : ${STREAMLINE_INCLUDE_DIR}")
 message(STATUS "Streamline lib         : ${STREAMLINE_LIB}")
 
 # DirectX 12 Agility SDK runtime (required at runtime by the engine executable)
-set(AGILITY_SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/Agility-1.619.3")
+set(AGILITY_SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/Agility-1.619.4")
 
 if (NOT EXISTS "${AGILITY_SDK_DIR}/build/native/bin/x64/D3D12Core.dll")
   message(FATAL_ERROR "Third-party dependencies are missing. Run scripts/setup.bat first.")

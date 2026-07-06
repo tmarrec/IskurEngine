@@ -51,7 +51,8 @@ struct RuntimeSettings
     bool rtSerEnabled = true;
 
     u32 rtPathTraceSpp = 1;
-    u32 rtMaxBounces = 12;
+    u32 rtMaxBounces = 4;
+    f32 rtSecondaryDirectSunProbability = 0.25f;
 
     bool testMoveInstances = false;
     f32 testMoveInstancesAmplitude = 0.05f;

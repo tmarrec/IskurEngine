@@ -107,7 +107,7 @@ I share brief articles and experiments on computer graphics at [tmarrec.dev](htt
    scripts\setup.bat
    ```
 
-   Setup downloads the third-party dependencies listed in `third_party/dependencies.json`, verifies their SHA-256 hashes, and stages them under `third_party`.
+   Setup downloads the third-party dependencies listed in `dependencies.json`, verifies their SHA-256 hashes, and stages them under `third_party`.
    It also downloads the compressed scene archive and extracts it into `data/scenes`, overwriting existing extracted files. These downloads may take some time and require internet access.
 
 3. **Generate Visual Studio Solutions**
@@ -154,6 +154,14 @@ You can also enable the D3D12 debug layer's GPU-based validation with:
 ```bash
 IskurEngine.exe --gpu-validation
 ```
+
+For Nsight Graphics captures, use:
+
+```bash
+IskurEngine.exe --nsight
+```
+
+This disables DLSS Frame Generation and opacity micromaps, while keeping SER, Streamline DLSS Ray Reconstruction, Reflex, and PCL available. It also embeds shader debug info for Nsight shader source/profiling views.
 
 ## Controls
 

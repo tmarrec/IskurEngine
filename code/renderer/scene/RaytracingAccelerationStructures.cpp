@@ -35,7 +35,7 @@ void FillInstanceTransform(D3D12_RAYTRACING_INSTANCE_DESC& dst, const XMFLOAT4X4
     dst.Transform[2][3] = m._43;
 }
 
-Vector<D3D12_RAYTRACING_INSTANCE_DESC> BuildRaytracingInstanceDescs(const Vector<Primitive>& primitives, const Vector<RTInstance>& instances)
+Vector<D3D12_RAYTRACING_INSTANCE_DESC> BuildRaytracingInstanceDescs(const Vector<Primitive>& primitives, const Vector<RTInstance>& instances, const bool blasUsesOpacityMicromaps)
 {
     Vector<D3D12_RAYTRACING_INSTANCE_DESC> instanceDescs;
     instanceDescs.reserve(instances.size());
@@ -46,7 +46,7 @@ Vector<D3D12_RAYTRACING_INSTANCE_DESC> BuildRaytracingInstanceDescs(const Vector
 
         D3D12_RAYTRACING_INSTANCE_DESC desc;
         desc.InstanceMask = 0xFF;
-        desc.Flags = g_Settings.rtOmmsEnabled ? D3D12_RAYTRACING_INSTANCE_FLAG_NONE : D3D12_RAYTRACING_INSTANCE_FLAG_DISABLE_OMMS;
+        desc.Flags = (blasUsesOpacityMicromaps && !g_Settings.rtOmmsEnabled) ? D3D12_RAYTRACING_INSTANCE_FLAG_DISABLE_OMMS : D3D12_RAYTRACING_INSTANCE_FLAG_NONE;
         desc.AccelerationStructure = prim.blas->resource->GetGPUVirtualAddress() + prim.blasByteOffset;
         desc.InstanceID = inst.primIndex;
         desc.InstanceContributionToHitGroupIndex = 0u;
@@ -65,11 +65,19 @@ void Raytracing::CreateBottomLevelAccelerationStructures(const ComPtr<ID3D12Grap
 
     D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS in{};
     in.Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL;
-    in.Flags = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_TRACE | D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_ALLOW_DISABLE_OMMS;
+    in.Flags = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_TRACE;
+    m_BlasUsesOpacityMicromaps = g_Settings.rtOmmsEnabled;
+    if (m_BlasUsesOpacityMicromaps)
+    {
+        in.Flags |= D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_ALLOW_DISABLE_OMMS;
+    }
     in.NumDescs = 1;
     in.DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY;
 
-    CreateOpacityMicromapResources(cmd, primitives, loadedPrimitives);
+    if (m_BlasUsesOpacityMicromaps)
+    {
+        CreateOpacityMicromapResources(cmd, primitives, loadedPrimitives);
+    }
 
     BufferCreateDesc scratchDesc{};
     scratchDesc.heapType = D3D12_HEAP_TYPE_DEFAULT;
@@ -106,7 +114,7 @@ void Raytracing::CreateBottomLevelAccelerationStructures(const ComPtr<ID3D12Grap
         geom.Flags = alphaTested ? D3D12_RAYTRACING_GEOMETRY_FLAG_NONE : D3D12_RAYTRACING_GEOMETRY_FLAG_OPAQUE;
         D3D12_RAYTRACING_GEOMETRY_OMM_LINKAGE_DESC ommLinkage{};
 
-        if (alphaTested)
+        if (alphaTested && m_BlasUsesOpacityMicromaps)
         {
             FillOpacityMicromapLinkage(prim, ommLinkage);
             geom.Type = D3D12_RAYTRACING_GEOMETRY_TYPE_OMM_TRIANGLES;
@@ -167,7 +175,7 @@ void Raytracing::CreateBottomLevelAccelerationStructures(const ComPtr<ID3D12Grap
         D3D12_RAYTRACING_GEOMETRY_DESC geom{};
         geom.Flags = alphaTested ? D3D12_RAYTRACING_GEOMETRY_FLAG_NONE : D3D12_RAYTRACING_GEOMETRY_FLAG_OPAQUE;
         D3D12_RAYTRACING_GEOMETRY_OMM_LINKAGE_DESC ommLinkage{};
-        if (alphaTested)
+        if (alphaTested && m_BlasUsesOpacityMicromaps)
         {
             FillOpacityMicromapLinkage(prim, ommLinkage);
             geom.Type = D3D12_RAYTRACING_GEOMETRY_TYPE_OMM_TRIANGLES;
@@ -216,7 +224,7 @@ void Raytracing::CreateTopLevelAccelerationStructure(const ComPtr<ID3D12Graphics
 {
     const ComPtr<ID3D12Device14>& device = m_RenderDevice.GetDevice();
 
-    const Vector<D3D12_RAYTRACING_INSTANCE_DESC> instanceDescs = BuildRaytracingInstanceDescs(primitives, instances);
+    const Vector<D3D12_RAYTRACING_INSTANCE_DESC> instanceDescs = BuildRaytracingInstanceDescs(primitives, instances, m_BlasUsesOpacityMicromaps);
     CreateInstanceDescBuffer(instanceDescs);
 
     const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS topLevelInputs = CreateTopLevelInputs(
@@ -309,7 +317,7 @@ void Raytracing::BuildTopLevelAccelerationStructure(const ComPtr<ID3D12GraphicsC
 void Raytracing::UpdateInstances(const ComPtr<ID3D12GraphicsCommandList7>& cmd, const Vector<Primitive>& primitives, const Vector<RTInstance>& instances)
 {
     IE_Assert(m_InstanceDescs && m_InstanceDescs->resource && m_Tlas && m_Tlas->resource && m_TlasScratch && m_TlasScratch->resource);
-    const Vector<D3D12_RAYTRACING_INSTANCE_DESC> instanceDescs = BuildRaytracingInstanceDescs(primitives, instances);
+    const Vector<D3D12_RAYTRACING_INSTANCE_DESC> instanceDescs = BuildRaytracingInstanceDescs(primitives, instances, m_BlasUsesOpacityMicromaps);
 
     UploadInstanceDescs(instanceDescs);
 

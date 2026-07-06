@@ -19,11 +19,13 @@ namespace Streamline
 void CheckResult(sl::Result result);
 
 void Init();
+bool IsEnabled();
 void VerifyPCLSupport(const LUID& adapterLuid);
 void VerifyReflexSupport(const LUID& adapterLuid);
+void VerifyDLSSSupport(const LUID& adapterLuid);
 void VerifyDLSSGSupport(const LUID& adapterLuid);
+bool IsDLSSGAvailable();
 void InitPCLForCurrentThread(u32 threadId);
-void VerifyDLSSGLoaded();
 void VerifyReflexLowLatencyAvailable();
 void ApplyReflexOptions();
 u32 GetPCLStatsWindowMessage();

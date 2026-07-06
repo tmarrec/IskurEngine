@@ -66,7 +66,10 @@ void CreateShaderTable(const ComPtr<ID3D12Device14>& device, const ComPtr<ID3D12
     IE_Check(outTable->Map(0, nullptr, reinterpret_cast<void**>(&mappedData)));
 
     std::memset(mappedData, 0, recordSize);
-    std::memcpy(mappedData, props->GetShaderIdentifier(exportName), D3D12_SHADER_IDENTIFIER_SIZE_IN_BYTES);
+    if (exportName != nullptr)
+    {
+        std::memcpy(mappedData, props->GetShaderIdentifier(exportName), D3D12_SHADER_IDENTIFIER_SIZE_IN_BYTES);
+    }
 
     outTable->Unmap(0, nullptr);
 }
@@ -100,7 +103,7 @@ PathTraceConstants BuildPathTraceConstants(const PathTracePass::PassInput& input
     constants.shadowMinVisibility = g_Settings.shadowMinVisibility;
     constants.specularShadowMinVisibility = g_Settings.specularShadowMinVisibility;
     constants.rtMaxBounces = g_Settings.rtMaxBounces;
-    constants._padPathTrace0 = 0u;
+    constants.rtSecondaryDirectSunProbability = g_Settings.rtSecondaryDirectSunProbability;
     constants.rtShadowsEnabled = g_Settings.rtShadowsEnabled ? 1u : 0u;
     constants.rtUse2StateOmmRays = g_Settings.rtUse2StateOmmRays ? 1u : 0u;
     constants.rtOmmsEnabled = g_Settings.rtOmmsEnabled ? 1u : 0u;
@@ -152,7 +155,6 @@ void PathTracePass::CreatePipelines(const ComPtr<ID3D12Device14>& device)
     lib->DefineExport(L"Raygen");
     lib->DefineExport(L"AnyHit");
     lib->DefineExport(L"ClosestHit");
-    lib->DefineExport(L"Miss");
 
     auto* hitGroup = raytracingPipeline.CreateSubobject<CD3DX12_HIT_GROUP_SUBOBJECT>();
     hitGroup->SetAnyHitShaderImport(L"AnyHit");
@@ -176,7 +178,7 @@ void PathTracePass::CreatePipelines(const ComPtr<ID3D12Device14>& device)
 
     const u32 shaderRecordSize = CalcShaderRecordSize();
     CreateShaderTable(device, props, L"PathTrace/RayGenShaderTable", L"Raygen", shaderRecordSize, m_RayGenShaderTable);
-    CreateShaderTable(device, props, L"PathTrace/MissShaderTable", L"Miss", shaderRecordSize, m_MissShaderTable);
+    CreateShaderTable(device, props, L"PathTrace/MissShaderTable", nullptr, shaderRecordSize, m_MissShaderTable);
     CreateShaderTable(device, props, L"PathTrace/HitGroupShaderTable", L"HitGroup", shaderRecordSize, m_HitGroupShaderTable);
 }
 

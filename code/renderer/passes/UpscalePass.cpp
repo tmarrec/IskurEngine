@@ -5,6 +5,7 @@
 #include "renderer/passes/UpscalePass.h"
 
 #include "renderer/core/RenderDevice.h"
+#include "renderer/core/Streamline.h"
 
 void UpscalePass::CreateResources(RenderDevice& renderDevice, BindlessHeaps& bindlessHeaps, const XMUINT2& presentSize)
 {
@@ -40,6 +41,25 @@ void UpscalePass::Pass(const ComPtr<ID3D12GraphicsCommandList7>& cmd, GpuTimers&
     };
 
     ensureOutputState(D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+
+    if (!Streamline::IsEnabled())
+    {
+        Texture& colorInput = input.colorInput;
+        IE_Assert(colorInput.GetDesc().Width == output.GetDesc().Width);
+        IE_Assert(colorInput.GetDesc().Height == output.GetDesc().Height);
+        IE_Assert(colorInput.GetDesc().Format == output.GetDesc().Format);
+
+        GPU_MARKER_BEGIN(cmd, gpuTimers, "Upscale Bypass");
+        {
+            colorInput.Transition(cmd, D3D12_RESOURCE_STATE_COPY_SOURCE);
+            output.Transition(cmd, D3D12_RESOURCE_STATE_COPY_DEST);
+            cmd->CopyResource(output.Get(), colorInput.Get());
+            output.Transition(cmd, D3D12_RESOURCE_STATE_ALL_SHADER_RESOURCE);
+            colorInput.Transition(cmd, D3D12_RESOURCE_STATE_ALL_SHADER_RESOURCE);
+        }
+        GPU_MARKER_END(cmd, gpuTimers);
+        return;
+    }
 
     GPU_MARKER_BEGIN(cmd, gpuTimers, "DLSS RR");
     {

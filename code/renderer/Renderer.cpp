@@ -26,8 +26,21 @@ void Renderer::Init()
 {
     m_Camera.Init();
 
+    const CommandLineArguments& args = GetCommandLineArguments();
+    if (args.nsight)
+    {
+        g_Settings.rtOmmsEnabled = false;
+        g_Settings.rtUse2StateOmmRays = false;
+        IE_LogWarn("Nsight mode enabled: OMM disabled.");
+    }
+
     m_FrameResolution.presentSize = m_Window.GetResolution();
     m_RenderDevice.Init(m_Window, m_FrameResolution.presentSize);
+    if (args.nsight)
+    {
+        m_FrameGenerationEnabled = false;
+        m_PendingFrameGenerationEnabled = false;
+    }
     Streamline::InitPCLForCurrentThread(GetCurrentThreadId());
     Streamline::ApplyReflexOptions();
     Shader::VerifyRequiredShaderModelSupport(m_RenderDevice.GetDevice());
@@ -43,7 +56,6 @@ void Renderer::Init()
     m_RenderDevice.CreateGPUTimers(m_GpuTimingState);
 
     m_SceneLibrary.Refresh();
-    const CommandLineArguments& args = GetCommandLineArguments();
     const String startupSceneArg = args.sceneFile.empty() ? "Sponza" : args.sceneFile;
     String startupScene = m_SceneLibrary.ResolveSceneName(startupSceneArg);
     const Vector<String>& loadableScenes = m_SceneLibrary.GetLoadableScenes();
@@ -90,6 +102,12 @@ void Renderer::Terminate()
 
 void Renderer::Render()
 {
+    if (GetCommandLineArguments().nsight)
+    {
+        g_Settings.rtOmmsEnabled = false;
+        g_Settings.rtUse2StateOmmRays = false;
+    }
+
     m_CpuTimers.passCount = 0;
     m_CpuTimers.openScopeCount = 0;
     m_FrameInFlightIdx = m_RenderDevice.GetCurrentBackBufferIndex();
@@ -214,11 +232,16 @@ void Renderer::BeginFrame(RenderDevice::PerFrameData& frameData, ComPtr<ID3D12Gr
     frameData.gpuTimers.passCount = 0;
     frameData.gpuTimers.nextIdx = 0;
 
-    const u32 jitterPhaseCount = TemporalJitter::GetDLSSJitterPhaseCount(m_DLSSMode);
-    const TemporalJitter::Sample jitter = TemporalJitter::ComputeHaltonJitter(m_FrameIndex, m_FrameResolution.renderSize.x, m_FrameResolution.renderSize.y, jitterPhaseCount);
-    const f32 jitterScale = g_Settings.dlssJitterScale;
-    const f32 jitterNormX = jitter.jitterNormX * jitterScale;
-    const f32 jitterNormY = jitter.jitterNormY * jitterScale;
+    f32 jitterNormX = 0.0f;
+    f32 jitterNormY = 0.0f;
+    if (Streamline::IsEnabled())
+    {
+        const u32 jitterPhaseCount = TemporalJitter::GetDLSSJitterPhaseCount(m_DLSSMode);
+        const TemporalJitter::Sample jitter = TemporalJitter::ComputeHaltonJitter(m_FrameIndex, m_FrameResolution.renderSize.x, m_FrameResolution.renderSize.y, jitterPhaseCount);
+        const f32 jitterScale = g_Settings.dlssJitterScale;
+        jitterNormX = jitter.jitterNormX * jitterScale;
+        jitterNormY = jitter.jitterNormY * jitterScale;
+    }
 
     Camera& camera = m_Camera;
     camera.ConfigurePerspective(m_Window.GetAspectRatio(), IE_ToRadians(g_Settings.cameraFov), IE_ToRadians(g_Settings.cameraFrustumCullingFov), 0.1f, jitterNormX, jitterNormY);
@@ -229,14 +252,17 @@ void Renderer::BeginFrame(RenderDevice::PerFrameData& frameData, ComPtr<ID3D12Gr
     const f32 jitterPxX = jitterNormX * 0.5f * static_cast<f32>(m_FrameResolution.renderSize.x);
     const f32 jitterPxY = -jitterNormY * 0.5f * static_cast<f32>(m_FrameResolution.renderSize.y);
 
-    DLSS::CommonConstantsInput dlssConstantsInput{cameraFrameData};
-    dlssConstantsInput.streamlineFrameIndex = m_StreamlineFrameIndex;
-    dlssConstantsInput.cameraFov = IE_ToRadians(g_Settings.cameraFov);
-    dlssConstantsInput.cameraAspect = m_Window.GetAspectRatio();
-    dlssConstantsInput.jitterOffsetX = jitterPxX;
-    dlssConstantsInput.jitterOffsetY = jitterPxY;
-    dlssConstantsInput.reset = m_FrameIndex == 0;
-    DLSS::SubmitCommonConstants(dlssConstantsInput);
+    if (Streamline::IsEnabled())
+    {
+        DLSS::CommonConstantsInput dlssConstantsInput{cameraFrameData};
+        dlssConstantsInput.streamlineFrameIndex = m_StreamlineFrameIndex;
+        dlssConstantsInput.cameraFov = IE_ToRadians(g_Settings.cameraFov);
+        dlssConstantsInput.cameraAspect = m_Window.GetAspectRatio();
+        dlssConstantsInput.jitterOffsetX = jitterPxX;
+        dlssConstantsInput.jitterOffsetY = jitterPxY;
+        dlssConstantsInput.reset = m_FrameIndex == 0;
+        DLSS::SubmitCommonConstants(dlssConstantsInput);
+    }
 
     MeshFrameConstants::UploadInput constantsInput{cameraFrameData};
     constantsInput.renderSize = m_FrameResolution.renderSize;
@@ -354,10 +380,17 @@ void Renderer::SetRenderAndPresentSize()
 {
     m_FrameResolution.presentSize = m_Window.GetResolution();
 
-    DLSS::OptimalSettings dlssSettings;
-    DLSS::GetOptimalSettings(m_FrameResolution.presentSize.x, m_FrameResolution.presentSize.y, m_DLSSMode, dlssSettings);
-    m_FrameResolution.renderSize.x = dlssSettings.renderWidth;
-    m_FrameResolution.renderSize.y = dlssSettings.renderHeight;
+    if (!Streamline::IsEnabled())
+    {
+        m_FrameResolution.renderSize = m_FrameResolution.presentSize;
+    }
+    else
+    {
+        DLSS::OptimalSettings dlssSettings;
+        DLSS::GetOptimalSettings(m_FrameResolution.presentSize.x, m_FrameResolution.presentSize.y, m_DLSSMode, dlssSettings);
+        m_FrameResolution.renderSize.x = dlssSettings.renderWidth;
+        m_FrameResolution.renderSize.y = dlssSettings.renderHeight;
+    }
 
     m_PresentViewport.TopLeftX = 0.f;
     m_PresentViewport.TopLeftY = 0.f;
@@ -622,6 +655,18 @@ void Renderer::RequestDLSSMode(DLSS::Mode mode)
 
 void Renderer::RequestFrameGenerationEnabled(const bool enabled)
 {
+    if (enabled && !Streamline::IsDLSSGAvailable())
+    {
+        if (!GetCommandLineArguments().nsight)
+        {
+            IE_LogFatal("DLSS Frame Generation is mandatory but unavailable.");
+            IE_Assert(false);
+        }
+
+        IE_LogWarn("DLSS Frame Generation is disabled in Nsight mode.");
+        return;
+    }
+
     if (enabled == m_PendingFrameGenerationEnabled)
     {
         return;
